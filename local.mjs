@@ -11,17 +11,22 @@ export async function start(){
  await new Promise(r=>setTimeout(r,850))
  if(child.exitCode!==null)throw Error('Failed to start isolated chain')
  const rpc='http://127.0.0.1:'+port
- const provider=new JsonRpcProvider(rpc,31337,{cacheTimeout:-1,pollingInterval:80})
+ const provider=new JsonRpcProvider(rpc,31337,{cacheTimeout:-1,pollingInterval:80,batchMaxCount:1})
  const signer=await provider.getSigner()
  const deploy=async(name,...args)=>{
   const c=contracts[name]
   return (await new ContractFactory(c.abi,c.bytecode,signer).deploy(...args)).waitForDeployment()
  }
  const ant=await deploy('DemoToken','ANTVERSE',18),usd=await deploy('DemoToken','USDC',6)
- const pool=await deploy('Pool',ant.target,usd.target),studio=await deploy('Studio')
+ const pool=await deploy('Pool',ant.target,usd.target),studio=await deploy('Studio'),market=await deploy('Marketplace',signer.address)
+ const treasury=(await provider.getSigner(2)).address
+ for(const [name,asset,price] of [['Galaxy 01',usd,12000000n],['BMJewels 02',ant,500n*10n**18n]]){
+ const uri='data:application/json;base64,'+Buffer.from(JSON.stringify({name,description:'Sample edition'})).toString('base64')
+ await (await market.list(asset.target,treasury,price,10,uri)).wait()
+ }
  const a=1000000n*10n**18n,b=10000n*10n**6n
  await (await ant.approve(pool.target,a)).wait()
  await (await usd.approve(pool.target,b)).wait()
  await (await pool.add(a,b,1,9999999999)).wait()
- return {rpc,provider,signer,ant,usd,pool,studio,stop}
+ return {rpc,provider,signer,ant,usd,pool,studio,market,stop}
 }

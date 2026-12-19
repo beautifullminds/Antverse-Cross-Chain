@@ -9,7 +9,7 @@ const options=obj=>Object.entries(obj).map(([k,v])=>'<option value="'+k+'">'+v+'
 $('network').innerHTML=options(live?ids:{31337:'Local EVM'})
 $('circle').textContent=cfg.circle
 $('mode').textContent=live?'MAINNET • Real funds':'LOCAL TEST • Simulated balances'
-let signer,pool,studio,ant,usd,address,ad,ud,page='Swap',busy=false
+let signer,pool,market,studio,ant,usd,address,ad,ud,page='Swap',busy=false
 const id=()=>Number(val('network')),dep=()=>cfg.deployments[id()]||{}
 const contract=(name,a)=>new Contract(a,C[name].abi,signer)
 const short=a=>a.slice(0,6)+'…'+a.slice(-4)
@@ -32,7 +32,12 @@ async function connect(){
  signer=await p.getSigner();address=signer.address
  $('connect').textContent=short(address)
  const d=dep()
- if(d.studio)studio=contract('Studio',d.studio)
+ market=studio=pool=null
+ if(d.market){
+  if(live&&(!cfg.plan||cfg.plan.collection.address!==getAddress(d.market)||cfg.plan.token!==getAddress(d.ant)||getAddress(d.usd)!==getAddress(cfg.networks[ids[id()]])))throw Error('Marketplace configuration mismatch')
+  market=contract('Marketplace',d.market)
+ }
+ if(!live&&d.studio)studio=contract('Studio',d.studio)
  if(d.pool){
  const pair=contract('Pool',d.pool)
  if(getAddress(d.ant)!==await pair.ant()||getAddress(d.usd)!==await pair.usd())throw Error('Pair mismatch')
@@ -43,9 +48,9 @@ async function connect(){
  render(page)
 }
 click('connect',connect)
-$('network').onchange=()=>{signer=pool=studio=address=null;$('connect').textContent='Connect wallet';render(page)}
-if(live&&window.ethereum)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=pool=studio=null;$('connect').textContent='Reconnect';render(page)}})
-const tabs=['Swap','Buy','Liquidity','Bridge','NFT Studio','Chains',...(live?['Deploy']:[])]
+$('network').onchange=()=>{signer=pool=market=studio=address=null;$('connect').textContent='Connect wallet';render(page)}
+if(live&&window.ethereum)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=pool=market=studio=null;$('connect').textContent='Reconnect';render(page)}})
+const tabs=['Swap','Buy','Liquidity','Bridge','Market','NFT Studio','Chains',...(live?['Deploy']:[])]
 $('tabs').innerHTML=tabs.map(t=>'<button>'+t+'</button>').join('')
 for(const el of $('tabs').children)el.onclick=()=>{say('');render(el.textContent)}
 const input=(key,label,placeholder='0.00')=>'<label>'+label+'<input id="'+key+'" placeholder="'+placeholder+'"></label>'
@@ -58,6 +63,7 @@ function render(t){
  for(const b of $('tabs').children)b.classList.toggle('selected',b.textContent===t)
  if(t==='Chains')return directory()
  if(t==='Bridge')return bridge()
+ if(t==='Market')return shop()
  if(t==='NFT Studio')return nft()
  if(t==='Deploy')return deploy()
  if(!pool)return panel('<h2>'+t+'</h2><p>'+(signer?'No verified pair configured here.':'Connect your wallet to load a configured pool.')+'</p>')
@@ -154,14 +160,96 @@ function liquidity(){
  await send(pool.remove(m,x,y,deadline()));liquidity()
  })
 }
+function shop(offset=0n){
+ if(!market)return panel('<h2>NFT Marketplace</h2><p>Select a network above and connect your wallet. Only configured collections can accept payment.</p>')
+ const chain=id(),collection=market,buyer=address
+ panel('<h2>NFT Marketplace</h2><p>Pay and mint on '+(ids[chain]||'Local EVM')+'. Each purchase mints one edition to your connected wallet. Supply is local to this network.</p><div id=cards>Loading editions…</div>')
+ const cards=$('cards')
+ async function load(){
+  const count=await collection.items()
+  cards.textContent=count?'':'No listings yet.'
+  const start=count-offset
+  for(let i=start;i>0n&&i>start-12n;i--){
+   const item=await collection.listings(i)
+   const card=document.createElement('section'),title=document.createElement('b'),info=document.createElement('p'),btn=document.createElement('button')
+   let name='Edition '+i
+   if(item.uri.startsWith('data:application/json;base64,')){
+    try{
+     const bytes=Uint8Array.from(atob(item.uri.split(',')[1]),c=>c.charCodeAt(0))
+     const data=JSON.parse(new TextDecoder().decode(bytes))
+     name=String(data.name||name)
+     if(/^https:\/\//.test(data.image)||/^ipfs:\/\//.test(data.image)){
+      const img=new Image()
+      img.loading='lazy';img.referrerPolicy='no-referrer';img.style='width:100%;max-height:260px;object-fit:contain;display:block;margin-bottom:12px'
+      img.src=data.image.replace(/^ipfs:\/\//,'https://ipfs.io/ipfs/')
+      img.alt=name;card.append(img)
+     }
+    }catch{}
+   }
+   title.textContent='#'+i+' · '+name
+   const stable=dep().usd&&getAddress(dep().usd)===item.asset
+   const isAnt=dep().ant&&getAddress(dep().ant)===item.asset
+   const enabled=stable||isAnt
+   const payment=contract('DemoToken',item.asset)
+   const price=enabled?fmt(item.price,Number(await payment.decimals()))+' '+(stable?'USDC':'ANTVERSE'):'Unknown currency'
+   info.textContent=price+' · '+item.remaining+' available'
+   btn.className='primary';btn.disabled=!enabled||!item.remaining
+   btn.textContent=!item.remaining?'Sold out':enabled?'Pay and mint':'Unsupported asset'
+   btn.onclick=()=>run(async()=>{
+    async function check(){
+     if(live&&(Number(await window.ethereum.request({method:'eth_chainId'}))!==chain||
+       getAddress((await window.ethereum.request({method:'eth_accounts'}))[0])!==buyer))throw Error('Network or account changed. Reconnect.')
+     if(!(await collection.listings(i)).remaining)throw Error('Sold out')
+    }
+    await check()
+    if(await payment.balanceOf(buyer)<item.price)throw Error('Insufficient '+(stable?'USDC':'ANTVERSE')+' on the selected network')
+    confirmTx(['Buy '+name+' (#'+i+') for '+price+' on '+ids[chain]+'?','Collection '+collection.target,'Receive at '+buyer,'Pay treasury '+item.treasury,'Approval may remain if mint fails. Gas is extra.'].join('\n'))
+    if(await payment.allowance(buyer,collection.target)<item.price)await send(payment.approve(collection.target,item.price))
+    await check()
+    const r=await send(collection.buy(i,item.asset,item.price,deadline()))
+    const e=r.logs.find(l=>getAddress(l.address)===getAddress(collection.target)&&l.fragment?.name==='Purchased')
+    say('Purchased NFT #'+e.args.tokenId+' · '+r.hash)
+    shop(offset)
+   })
+   card.append(title,info,btn);cards.append(card)
+  }
+  for(const [label,next] of [['Newer',offset-12n],['Older',offset+12n]]){
+   if(next>=0n&&next<count){const button=document.createElement('button');button.textContent=label;button.onclick=()=>shop(next);cards.append(button)}
+  }
+ }
+ load().catch(e=>cards.textContent=e.shortMessage||e.message)
+}
+
 function nft(){
- panel('<h2>Create NFT</h2><p>ERC-721 · Mint one item to your connected address. Metadata is public and permanent.</p>'+input('title','Name','Galaxy 01')+input('image','Artwork URI','ipfs://… or https://…')+'<label>Category <select id=kind>'+['Galaxy','Character','BMJewels','Potion'].map(k=>'<option>'+k+'</option>').join('')+'</select></label><p><textarea id=desc placeholder="Description"></textarea></p>'+action('save','Download metadata')+action('mint',studio?'Mint NFT':'Collection unavailable'))
+ panel('<h2>Create NFT</h2><p>ERC-721 · Prepare metadata for an edition. The buyer receives one NFT per purchase.</p>'+input('title','Name','Galaxy 01')+input('image','Artwork URI','ipfs://… or https://…')+'<label>Category <select id=kind>'+['Galaxy','Character','BMJewels','Potion'].map(k=>'<option>'+k+'</option>').join('')+'</select></label><p><textarea id=desc placeholder="Description"></textarea></p>'+action('save','Download metadata')+action('mint',studio?'Mint NFT':'Collection unavailable'))
+ if(live)$('mint').remove()
+ if(market){
+  $('panel').insertAdjacentHTML('beforeend','<h3>List a paid edition</h3><p>Collection owner only. Prices and stock apply to the selected network.</p><select id=currency><option value=usd>USDC</option><option value=ant>ANTVERSE</option></select>'+input('price','Unit price')+input('stock','Editions')+input('treasury','Payment recipient','0x…')+action('list',live?'Prepare listing':'Publish listing'))
+  click('list',async()=>{
+   const admin=await market.owner()
+   const asset=getAddress(dep()[val('currency')]),payee=getAddress(val('treasury'))
+   const cost=parse(val('price'),Number(await contract('DemoToken',asset).decimals()))
+   const uri='data:application/json;base64,'+btoa(String.fromCharCode(...new TextEncoder().encode(metadata())))
+   if(cost<=0n||BigInt(val('stock'))<=0n||uri.length>4096)throw Error('Check price, quantity and metadata size')
+   if(admin!==address){
+    const data=market.interface.encodeFunctionData('list',[asset,payee,cost,BigInt(val('stock')),uri])
+    const payload={chainId:id(),owner:admin,to:market.target,value:'0',currency:asset,treasury:payee,rawPrice:String(cost),quantity:val('stock'),data}
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+    link.download='unsigned-listing-'+id()+'.json';link.click()
+    say('Unsigned call exported. Verify terms and submit from the owner multisig.');return
+   }
+   confirmTx('List '+val('stock')+' editions at '+val('price')+' '+$('currency').selectedOptions[0].text+' each on '+ids[id()]+' for '+payee+'?')
+   await send(market.list(asset,payee,cost,BigInt(val('stock')),uri));render('Market')
+  })
+ }
  function metadata(){
  const name=val('title'),image=val('image')
  if(!name||!/^((ipfs|https):\/\/)\S+$/.test(image))throw Error('Enter name and artwork URL')
  return JSON.stringify({name,image,description:val('desc'),attributes:[{trait_type:'Category',value:val('kind')}]})
  }
  click('save',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([metadata()],{type:'application/json'}));a.download='metadata.json';a.click()})
+ if(live)return
  $('mint').disabled=!studio
  click('mint',async()=>{
  const uri='data:application/json;base64,'+btoa(String.fromCharCode(...new TextEncoder().encode(metadata())))
@@ -199,7 +287,7 @@ function directory(){
 function deploy(){
  const origin='0xf9fa938a18d73246298ef99c7d6d75dca7eb2a48'
  const allowed=[1,137,5042,42161,43114].includes(id())
- panel('<h2>Deploy contracts</h2><p>Real gas costs. Use only after independent review. Save each address in deployments.json. No automatic minting or funding.</p>'+action('studio','Deploy NFT collection')+(allowed?action('token','Review CREATE2 deployment'):(id()===56?input('op','Operator multisig','0x…')+action('vaultBtn','Deploy BNB vault'):''))+(dep().ant&&id()!==56?action('pair','Deploy empty pool'):''))
+ panel('<h2>Deploy contracts</h2><p>Real gas costs. Use only after independent review. Save each address in deployments.json. No automatic minting or funding.</p>'+(allowed?action('collection','Review paid NFT deployment'):'')+(allowed?action('token','Review CREATE2 deployment'):(id()===56?input('op','Operator multisig','0x…')+action('vaultBtn','Deploy BNB vault'):''))+(dep().ant&&id()!==56?action('pair','Deploy empty pool'):''))
  async function create(name,...args){
  if(!signer||Number((await signer.provider.getNetwork()).chainId)!==id())throw Error('Connect the selected chain first')
  confirmTx('Deploy '+name+' on '+ids[id()]+'?\n'+args.join('\n'))
@@ -207,7 +295,19 @@ function deploy(){
  say('Pending '+c.deploymentTransaction().hash)
  await c.waitForDeployment();say(name+' deployed at '+c.target+' · Save this address before leaving.')
  }
- click('studio',()=>create('Studio'))
+ if(allowed)click('collection',async()=>{
+ const p=cfg.plan
+ if(!p||!signer)throw Error('Connect and configure plan.json first')
+ const rpc=signer.provider,n=p.collection
+ if(Number((await rpc.getNetwork()).chainId)!==id()||!p.targets.includes(id())||await rpc.getCode(p.factory)!==p.runtime)throw Error('Network or factory mismatch')
+ if(await rpc.getCode(p.operator)==='0x')throw Error('Missing admin multisig')
+ if(await rpc.getCode(n.address)!=='0x'||await rpc.getTransactionCount(n.address))throw Error('Address occupied')
+ const tx={to:p.factory,data:n.calldata}
+ confirmTx(['Deploy paid NFT collection on '+ids[id()],n.address,'Owner '+p.operator,'Estimated gas units '+await signer.estimateGas(tx)].join('\n'))
+ await send(signer.sendTransaction(tx))
+ if(await contract('Marketplace',n.address).owner()!==getAddress(p.operator))throw Error('Verify owner manually')
+ say('Verified collection owner at '+n.address)
+ })
  if(allowed)click('token',async()=>{
  const p=cfg.plan
  if(!p||!signer)throw Error('Connect wallet and configure plan.json first')

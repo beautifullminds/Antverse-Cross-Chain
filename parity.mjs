@@ -8,7 +8,9 @@ import sample from './plan.example.json' with {type:'json'}
 import contracts from './build.mjs'
 await assert.rejects(plan({...sample,suffix:'ANTv'}))
 const result=await plan(sample)
-assert(result.token.toLowerCase().endsWith('a47f'))
+assert(result.token.endsWith('DEC0DE'))
+assert(result.collection.address.endsWith('A00001'))
+await assert.rejects(plan({...sample,cap:'42'}))
 for(const id of targets){
  const port=19200+targets.indexOf(id)
  const child=spawn(process.execPath,['node_modules/@foundry-rs/anvil/bin.mjs','--port',String(port),'--chain-id',String(id),'--silent','--no-cors'],{stdio:'inherit'})
@@ -25,7 +27,30 @@ for(const id of targets){
   assert.equal(await token.vault(),sample.vault)
   assert.equal(await token.totalSupply(),0n)
   assert.equal(await token.symbol(),'ANTVERSE')
-  console.log('Simulated',id,result.token)
+  await (await signer.sendTransaction({to:factory,data:result.collection.calldata})).wait()
+  const market=new Contract(result.collection.address,contracts.Marketplace.abi,signer)
+  assert.equal(await market.owner(),sample.operator)
+  await rpc.send('anvil_setBalance',[sample.operator,'0x100000000000000000'])
+  await rpc.send('anvil_impersonateAccount',[sample.operator])
+  const admin=new (await import('ethers')).JsonRpcSigner(rpc,sample.operator)
+  const treasury=(await rpc.getSigner(2)).address
+  const send=async tx=>(await tx).wait()
+  const args=[token.target,treasury,100n,1n,'ipfs://art']
+  await assert.rejects(market.list.staticCall(...args))
+  await send(market.connect(admin).list(...args))
+  await send(token.connect(admin).issue('0x'+'ab'.repeat(32),1,signer.address,200))
+  const buy=[1,token.target,100,9999999999]
+  await assert.rejects(market.buy.staticCall(...buy))
+  await send(token.connect(signer).approve(market.target,200))
+  await assert.rejects(market.buy.staticCall(1,token.target,1,9999999999))
+  await assert.rejects(market.buy.staticCall(1,token.target,100,1))
+  assert.equal(await market.count(),0n)
+  await send(market.buy(...buy))
+  assert.equal(await market.ownerOf(1),signer.address)
+  assert.equal(await market.tokenURI(1),'ipfs://art')
+  await assert.rejects(market.buy.staticCall(...buy))
+  assert.equal(await token.balanceOf(treasury),100n)
+  console.log('Local paid mint',id,result.token,result.collection.address)
  }finally{
   rpc.destroy()
   if(child.exitCode===null){const exit=once(child,'exit');child.kill();await exit}

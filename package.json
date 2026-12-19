@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "artifacts": "node export.mjs",
     "test": "node test.mjs && node parity.mjs",
     "plan": "node deterministic.mjs",
     "start": "node server.mjs",

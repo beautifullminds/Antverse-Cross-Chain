@@ -9,7 +9,7 @@ const live=process.env.ENABLE_MAINNET==='yes'
 const read=p=>fs.readFileSync(p,'utf8')
 const demo=live?null:await start()
 const config={live,plan:live&&fs.existsSync('plan.json')?await plan(JSON.parse(read('plan.json'))):null,circle:await status(),contracts,networks:JSON.parse(read('networks.json')),
- deployments:live?JSON.parse(read('deployments.json')):{31337:Object.fromEntries(['ant','usd','pool','studio'].map(k=>[k,demo[k].target]))}}
+ deployments:live?JSON.parse(read('deployments.json')):{31337:Object.fromEntries(['ant','usd','pool','studio','market'].map(k=>[k,demo[k].target]))}}
 const bundle=await build({entryPoints:['app.js'],bundle:true,format:'esm',write:false,minify:true,define:{'process.env.NODE_ENV':'"production"'},inject:['./shim.js']})
 const origin='http://127.0.0.1:8787'
 http.createServer(async(req,res)=>{
