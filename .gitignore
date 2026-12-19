@@ -1,0 +1,6 @@
+node_modules/
+.env*
+plan.json
+*.log
+artifacts.json
+*.pem
