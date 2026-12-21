@@ -15,6 +15,7 @@ export function services({cfg,connected,address,panel,click,action,input,say,rev
  panel('<h2>Circle &amp; Arc</h2><p>Arc Mainnet · 5042 · <a target="_blank" rel="noreferrer" href="https://explorer.arc.io">Explorer ↗</a></p><section id=overview></section><section><b>Circle API access</b><p id=access></p><button id=check>Check services</button></section><section><b>Arc Mainnet markets</b><p>Read-only market data · Rates vary and may change.</p><button id=discover>Load vaults and loans</button><div id=markets></div></section><div id=tools></div><pre id=output></pre>')
  $('access').textContent=cfg.circle
  const result=$('output')
+ if(cfg.staticSite)$('check').hidden=true
  click('check',async()=>{
   const r=await fetch('/services',{method:'POST',headers:{'X-ANTVERSE':'local'}})
   if(!r.ok)throw Error('Service check unavailable')
@@ -23,9 +24,9 @@ export function services({cfg,connected,address,panel,click,action,input,say,rev
  })
  click('discover',async()=>{
   const box=$('markets')
-  const response=await fetch('/arc-markets',{method:'POST',headers:{'X-ANTVERSE':'local'}})
-  if(!response.ok)throw Error('Arc discovery unavailable')
-  const {vaults,markets}=await response.json()
+  const response=cfg.staticSite?null:await fetch('/arc-markets',{method:'POST',headers:{'X-ANTVERSE':'local'}})
+  if(response&&!response.ok)throw Error('Arc discovery unavailable')
+  const {vaults,markets}=response?await response.json():await publicMarkets(kit())
   box.replaceChildren()
   for(const [title,items] of [['Earn vaults',vaults],['Borrow markets',markets]]){
    const heading=document.createElement('h3')
@@ -104,4 +105,13 @@ export function services({cfg,connected,address,panel,click,action,input,say,rev
   say('Check transaction status in the result and Arc explorer.')
   await refresh()
  })
+}
+
+async function publicMarkets(k){
+ const [earn,borrow]=await Promise.allSettled([k.earn.exploreVaults({chain:'Arc'}),k.borrow.exploreMarkets({chain:'Arc'})])
+ const data={
+  vaults:earn.value?.vaults?.map(({name,asset,currentApy,asOf,vaultAddress})=>({name,asset,currentApy,asOf,vaultAddress}))??null,
+  markets:borrow.value?.markets?.map(({collateralAsset,loanAsset,borrowApy,marketId,refreshedAt})=>({collateral:collateralAsset?.symbol,loan:loanAsset?.symbol,borrowApy,marketId,refreshedAt}))??null
+ }
+ return data
 }

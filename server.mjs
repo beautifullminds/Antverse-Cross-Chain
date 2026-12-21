@@ -1,3 +1,4 @@
+import {validate} from './preflight.mjs'
 import {plan} from './deterministic.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -10,6 +11,7 @@ const read=p=>fs.readFileSync(p,'utf8')
 const demo=live?null:await start()
 const mintSession=onramp(live)
 let lastCheck=0,report
+if(live&&fs.existsSync('plan.json'))validate(JSON.parse(read('plan.json')))
 const config={live,onramp:!!mintSession,plan:live&&fs.existsSync('plan.json')?await plan(JSON.parse(read('plan.json'))):null,circle:await status(),contracts,networks:JSON.parse(read('networks.json')),
  deployments:live?JSON.parse(read('deployments.json')):{31337:Object.fromEntries(['ant','usd','pool','studio','market','rewards'].map(k=>[k,demo[k].target]))}}
 const bundle=await build({entryPoints:['app.js'],bundle:true,format:'esm',write:false,minify:true,define:{'process.env.NODE_ENV':'"production"'},inject:['./shim.js']})

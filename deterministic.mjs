@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import contracts from './build.mjs'
 export const factory='0x4e59b44847b379578588920cA78FbF26c0B4956C'
 export const runtime='0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe03601600081602082378035828234f58015156039578182fd5b8082525050506014600cf3'
-export const targets=[1,137,5042,42161,43114]
+export const targets=[1,137,5042,42161,43114,8453,10]
 async function initCode(name,args){
  const {abi,bytecode}=contracts[name]
  return (await new ContractFactory(abi,bytecode).getDeployTransaction(...args)).data

@@ -36,7 +36,7 @@ try {
   return (await new ContractFactory(c.abi,c.bytecode,signer).deploy(...args)).waitForDeployment()
  }
  const vault=await deploy('Vault',ant.target,signer.address)
- for(const dest of [1,5042,137,42161,43114]){
+ for(const dest of [1,5042,137,42161,43114,8453,10]){
   const w=await deploy('WrappedANTVERSE',signer.address,vault.target,18,100)
   assert.equal(await w.totalSupply(),0n)
   await send(ant.approve(vault.target,100))
@@ -54,7 +54,7 @@ try {
   assert.equal(await w.totalSupply(),0n)
   assert.equal(await vault.locked(dest),0n)
  }
- console.log('Passed local lock, issue, cap, redemption, release, operator and replay checks for five destination IDs')
+ console.log('Passed local lock, issue, cap, redemption, release, operator and replay checks for seven destination IDs')
  const rebate=await p.credits(user.address)
  assert(rebate>0n)
  const initial=await ant.balanceOf(user.address)

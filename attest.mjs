@@ -6,7 +6,7 @@ const [chain,hash,index]=process.argv.slice(2)
 const deployments=JSON.parse(readFileSync('deployments.json'))
 const vault=getAddress(deployments[56].vault)
 const source=Number(chain)
-if(![56,1,137,5042,42161,43114].includes(source)||!/^0x[0-9a-fA-F]{64}$/.test(hash)||!/^\d+$/.test(index))throw Error('Expected source chain ID, tx hash, event log index')
+if(![56,1,137,5042,42161,43114,8453,10].includes(source)||!/^0x[0-9a-fA-F]{64}$/.test(hash)||!/^\d+$/.test(index))throw Error('Expected source chain ID, tx hash, event log index')
 async function rpc(id){
  const url=process.env['RPC_'+id]
  if(!url)throw Error('Missing RPC_'+id)

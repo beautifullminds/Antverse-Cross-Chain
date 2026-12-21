@@ -1,6 +1,18 @@
 # ANTVERSE Exchange | BMverse
 
-Local development release, unaudited. No token, LP, NFT or vault has been deployed to a public chain by this package. No private keys are included.
+## Public terminal at [bmverse.io/dex](https://bmverse.io/dex/)
+
+The default static build quotes the existing ANTv/USDT PancakeSwap V3 market on BNB Chain. Liquidity can be too thin to sell even small amounts. Inspect both directions and review approvals, output limits and gas in your wallet. No trade is guaranteed. The LP link opens an external service. NFT Studio can export metadata and deploy an independent open-mint contract. That contract is separate from the official paid collection. Private Circle services and fiat purchases are disabled on the static site.
+
+Run `npm ci`, `npm test` and `node publish.mjs` with Node 22 on Linux. Serve `dist` as the site root and visit `/dex/`. Publish just the contents of `dist/dex` under the existing site's dex directory. Preserve the rest of the site. No server secrets belong in static files.
+
+### Activating official markets
+
+After reviewing and deploying the BNB vault, prepare the production plan and recompute both salts as described below. Set RPC_56, RPC_1, RPC_137, RPC_5042, RPC_42161, RPC_43114, RPC_8453 and RPC_10 to trusted endpoints. Run `node preflight.mjs` before any destination deployment. For a configured release use `PUBLISH_REGISTRY=yes node publish.mjs` with verified deployments.json entries. This checks occupied addresses, backing and selected contract fields. Verify code, owners, reward contracts and token addresses independently. The bridge relies on the operator to attest actual deposits and burns. Per-chain caps alone cannot enforce aggregate backing.
+
+## Local contracts and deployment guide
+
+Unaudited. No token, LP, NFT or vault has been deployed to a public chain by this package. No private keys are included.
 
 ## Exchange V2
 
@@ -35,10 +47,10 @@ Local fixtures only. Do not send funds or NFTs to these addresses.
 
 | Contract | Local CREATE2 example | Salt (decimal) |
 | --- | --- | --- |
-| WrappedANTVERSE | `0x3A26f938ad8a484E4989746623c081fe3dDEC0DE` | 512516894 |
+| WrappedANTVERSE | `0x2CD2fec78e659dD9f812052D2750A16AFbDEC0DE` | 50164370 |
 | Marketplace | `0xC52e44Ce752C1db30E24C651A5dcDd0C7cA00001` | 3072673 |
 
-The suffix checks use EIP-55 casing. Some wallets display lowercase addresses. One ERC-721 collection per network shares the same address. Each paid mint gets a sequential ID. Identify the NFT by chain ID, collection and token ID together. Each network has independent inventory. A unique item listed once on five networks can sell five times. For a global one-of-one, list on one network only.
+The suffix checks use EIP-55 casing. Some wallets display lowercase addresses. One ERC-721 collection per network shares the same address. Each paid mint gets a sequential ID. Identify the NFT by chain ID, collection and token ID together. Each network has independent inventory. A unique item listed once on seven networks can sell seven times. For a global one-of-one, list on one network only.
 
 In Market, select the network using the header, connect the wallet and choose an edition. Each listing has a single fixed currency, either native USDC or ANTVERSE. The buyer needs that asset and gas on the chosen network. An allowance transaction may precede checkout. The buy transaction transfers the exact price to the listed treasury and mints to the buyer atomically. A revert leaves the NFT unminted and payment uncollected. Gas and prior approvals may remain. No automatic cross-chain payment, card capture or royalty distribution occurs.
 
@@ -58,11 +70,11 @@ Record the two printed integers in salt and collectionSalt respectively, then ru
 
 ## Cross-chain address and liquidity
 
-The target chains are Ethereum, Polygon PoS, Arbitrum One, Avalanche C-Chain and Arc. The existing BNB token cannot change address. Solana uses a different address format. ANTv is a display label only. EVM addresses accept 0–9 and A–F. The required suffixes are DEC0DE and A00001. Always verify the entire checksummed address and chain ID.
+The target chains are Ethereum, Polygon PoS, Arbitrum One, Avalanche C-Chain, Base, OP Mainnet and Arc. The existing BNB token cannot change address. Solana uses a different address format. ANTv is a display label only. EVM addresses accept 0–9 and A–F. The required suffixes are DEC0DE and A00001. Always verify the entire checksummed address and chain ID.
 
 Run `node deterministic.mjs plan.example.json` for an offline example. The example addresses, supply cap and decimals are placeholders. Never fund or deploy the example. For production create a local plan.json with the same keys, using verified inputs. Use a single operator multisig address already deployed on every destination, a BNB vault, the original decimals and one common per-chain cap in whole token units as a string. The cap alone cannot enforce global supply. Never put secrets here.
 
-Run `node deterministic.mjs plan.json` to compute the CREATE2 address. Freeze the compiler, sources, dependencies, salt and constructor inputs for all chains. Changing any input can change the address. The app checks the deterministic deployment proxy runtime against the local Anvil reference on the selected chain. Confirm that proxy, multisig code and ownership, destination availability and RPC responses on all five before deploying anywhere. Stop if any differ. Circle Console’s ordinary contract creation flow does not guarantee address parity. The Deploy tab uses the connected EVM wallet and the deterministic proxy for wrapped tokens. No Circle API key authorizes that action. The parity test runs five independent local chain IDs with the same sample inputs. It does not contact public RPCs.
+Run `node deterministic.mjs plan.json` to compute the CREATE2 address. Freeze the compiler, sources, dependencies, salt and constructor inputs for all chains. Changing any input can change the address. The app checks the deterministic deployment proxy runtime against the local Anvil reference on the selected chain. Confirm that proxy, multisig code and ownership, destination availability and RPC responses on all seven before deploying anywhere. Stop if any differ. Circle Console’s ordinary contract creation flow does not guarantee address parity. The Deploy tab uses the connected EVM wallet and the deterministic proxy for wrapped tokens. No Circle API key authorizes that action. The parity test runs seven independent local chain IDs with the same sample inputs. It does not contact public RPCs.
 
 The Buy tab requires an existing liquid pair. On live networks users choose a [USDC provider](https://www.usdc.com/providers) to fund their own wallet, then return to check native USDC and review a separate swap. [Circle Mint](https://www.circle.com/circle-mint) is for eligible institutions. This app never collects bank or card information, handles fiat, verifies a particular fiat payment or submits an automatic trade. Provider availability and fees vary. Arc also offers optional embedded USDC funding. See [Circle setup](CIRCLE.md).
 
@@ -95,7 +107,7 @@ The Chains page lists the 39 mainnets in the [native USDC directory](https://dev
 1. Have an independent team review the contracts, origin token behavior, custody, finality rules, RPCs and signing controls. Test on staging forks. No external audit or live network tests were performed. The app is an operator workstation, not a public web host.
 2. Verify BNB chain 56 ANTVERSE at 0xf9FA938a18D73246298ef99C7d6D75DCA7Eb2A48, its decimals, mint authority, supply and exact-transfer behavior. Rebasing or taxed assets are unsupported. Choose a multisig on each chain and explicit outstanding issuance caps. Operator keys cannot be rotated in these contracts. Use a multisig whose signers can rotate.
 3. Copy deployments.example.json to deployments.json. To expose real wallet actions only after review, set $env:ENABLE_MAINNET="yes" in PowerShell and start the server. Unset with Remove-Item Env:ENABLE_MAINNET. Connect the intended wallet and verify chain and calldata before every signature. The local RPC proxy is disabled in this mode.
-4. Deploy the Vault once on BNB. Record the vault address. On Ethereum (1), Arc (5042), Polygon PoS (137), Arbitrum One (42161) and Avalanche C-Chain (43114), use the same plan.json and Review CREATE2 deployment for WrappedANTVERSE on each chain. Supply starts at zero. Save each address as ant. Restart after config changes. Check runtime code, source, parameters and chain IDs independently.
+4. Deploy the Vault once on BNB. Record the vault address. On Ethereum (1), Arc (5042), Polygon PoS (137), Arbitrum One (42161), Base (8453), OP Mainnet (10) and Avalanche C-Chain (43114), use the same plan.json and Review CREATE2 deployment for WrappedANTVERSE on each chain. Supply starts at zero. Save each address as ant. Restart after config changes. Check runtime code, source, parameters and chain IDs independently.
 5. Use Review paid NFT deployment and deploy ExchangeV2 separately on each selected chain. Save market and pool and restart. Recheck USDC addresses before signing. Pool creation does not supply capital. The first depositor sets the ratio. Protect initial funding from front-running, verify reserves immediately before funding and use a private or atomic launch procedure reviewed by your team. Never use the demo price as a valuation.
 
 ## Manual ANTVERSE transfers

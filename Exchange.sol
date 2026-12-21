@@ -105,7 +105,7 @@ contract Vault is ReentrancyGuard {
         token=t; operator=op;
     }
     function lock(uint256 dest,address recipient,uint256 n) external nonReentrant {
-        require(dest==1||dest==5042||dest==137||dest==42161||dest==43114);
+        require(dest==1||dest==5042||dest==137||dest==42161||dest==43114||dest==8453||dest==10);
         require(recipient!=address(0)&&n>0);
         uint256 b=token.balanceOf(address(this));
         token.safeTransferFrom(msg.sender,address(this),n);
@@ -132,7 +132,7 @@ contract WrappedANTVERSE is ERC20 {
     event Issued(bytes32 indexed id,address indexed recipient,uint256 amount);
     constructor(address op,address v,uint8 d,uint256 limit) ERC20("ANTVERSE","ANTVERSE"){
         uint256 c=block.chainid;
-        require(c==1||c==5042||c==137||c==42161||c==43114||c==31337);
+        require(c==1||c==5042||c==137||c==42161||c==43114||c==8453||c==10||c==31337);
         require(op!=address(0)&&v!=address(0)&&limit>0);
         operator=op;vault=v;precision=d;cap=limit;
     }

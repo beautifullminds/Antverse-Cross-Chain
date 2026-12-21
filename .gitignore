@@ -5,3 +5,4 @@ plan.json
 artifacts.json
 *.pem
 /vanity
+/dist/

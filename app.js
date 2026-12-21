@@ -1,14 +1,16 @@
+import {bsc,verifyUser} from './mainnet.mjs'
 import {services,cleanup} from './circle-panel.js'
 import {switchArc} from './arc.mjs'
 import {BrowserProvider,JsonRpcProvider,Contract,ContractFactory,formatUnits as fmt,parseUnits as parse,getAddress} from 'ethers'
 import {chains,prepare} from './bridge.js'
 const $=id=>document.getElementById(id),val=id=>$(id).value.trim(),say=s=>$('feedback').textContent=s
-const cfg=await (await fetch('/config')).json(),live=cfg.live,C=cfg.contracts
+const cfg=await (await fetch(document.body.dataset.config||'/config')).json(),live=cfg.live,C=cfg.contracts
 const ids={1:'Ethereum',5042:'Arc',137:'Polygon PoS',42161:'Arbitrum',43114:'Avalanche C-Chain',56:'BNB Smart Chain',8453:'Base',10:'OP Mainnet'}
 for(const c of chains)if(c.chainId)ids[c.chainId]??=c.chain
 ids[42220]='Celo';ids[324]='ZKsync Era'
 const options=obj=>Object.entries(obj).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
 $('network').innerHTML=options(live?ids:{31337:'Local EVM'})
+if(cfg.staticSite)$('network').value='56'
 $('circle').textContent=cfg.circle
 $('mode').textContent=live?'MAINNET • Real funds':'LOCAL TEST • Simulated balances'
 let rewards,signer,pool,market,studio,ant,usd,address,ad,ud,page='Swap',busy=false
@@ -59,8 +61,8 @@ async function connect(){
 }
 click('connect',connect)
 $('network').onchange=()=>{signer=rewards=pool=market=studio=address=null;$('connect').textContent='Connect wallet';render(page)}
-if(live&&window.ethereum)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=rewards=pool=market=studio=null;$('connect').textContent='Reconnect';render(page)}})
-const tabs=['Swap','Limit','Buy','Liquidity','Farm','Activity','Bridge','Market','NFT Studio','Nesting','Circle','Chains',...(live?['Deploy']:[])]
+if(live&&window.ethereum?.on)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=rewards=pool=market=studio=null;$('connect').textContent='Reconnect';render(page)}})
+const tabs=['Swap','Limit','Buy','Liquidity','Farm','Activity','Bridge','Market','NFT Studio','Nesting','Circle','Chains',...(live&&!cfg.staticSite?['Deploy']:[])]
 $('tabs').innerHTML=tabs.map(t=>'<button>'+t+'</button>').join('')
 for(const el of $('tabs').children)el.onclick=()=>{say('');render(el.textContent)}
 const input=(key,label,placeholder='0.00')=>'<label>'+label+'<input id="'+key+'" placeholder="'+placeholder+'"></label>'
@@ -71,7 +73,14 @@ const confirmTx=msg=>{if(live&&!confirm(msg))throw Error('Canceled')}
 function render(t){
  cleanup()
  page=t
+ document.body.dataset.view=t
+ if(cfg.staticSite)history.replaceState(null,'','#'+encodeURIComponent(t))
  for(const b of $('tabs').children)b.classList.toggle('selected',b.textContent===t)
+ if(live&&id()===56&&!pool){
+  if(t==='Buy')return panel('<h2>Fund your wallet</h2><p>Fiat providers determine availability and fees. On Arc you receive USDC. The BNB pair requires USDT on BNB Smart Chain and BNB for gas. Do not send Arc USDC directly to the pool.</p><p><a target="_blank" rel="noreferrer" href="https://portal.arc.io/deposit/fiat">Buy USDC via Arc Portal ↗</a></p><button id=tradeBNB>Swap BNB Chain USDT for ANTv</button>'),$('tradeBNB').onclick=()=>render('Swap')
+  if(t==='Swap')return bsc({signer,panel,click,send,say,confirmTx,connect})
+  if(t==='Liquidity'||t==='Activity')return panel('<h2>'+t+'</h2><p>ANTv / USDT · PancakeSwap V3 · 0.01%</p><p>Concentrated liquidity can move out of range. Review both token addresses, range and transaction in your wallet.</p><a target="_blank" rel="noreferrer" href="https://pancakeswap.finance/add/0x55d398326f99059ff775485246999027b3197955/0xf9fa938a18d73246298ef99c7d6d75dca7eb2a48/100?chain=bsc">Open PancakeSwap liquidity ↗</a><p><a href="https://dexscreener.com/bsc/0x747b21a218382eae91d7479e51093a5a49ccc3dd" target="_blank" rel="noreferrer">Pair chart and transactions ↗</a></p>')
+ }
  if(t==='Circle')return services({cfg,connected:live&&id()===5042&&!!signer,address,panel,click,action,input,say,review:confirmTx,
   bridge:()=>{render('Bridge');$('to').value='Arc'},goSwap:()=>render('Swap'),
   selectArc:async()=>{$('network').value='5042';signer=pool=market=studio=rewards=address=null;await connect()}})
@@ -81,6 +90,7 @@ function render(t){
  if(t==='NFT Studio')return nft()
  if(t==='Deploy')return deploy()
  if(t==='Buy'&&live&&id()===5042&&!pool)return render('Circle')
+ if(cfg.staticSite&&(!pool||(['Farm','Nesting'].includes(t)&&!rewards)))return panel('<h2>'+t+'</h2><p>No ANTVERSE '+(t==='Nesting'?'nesting vault':t==='Farm'?'reward vault':'native pool')+' deployed here. No deposits accepted.</p><button id=backBNB>Trade on BNB Chain</button>'),$('backBNB').onclick=()=>{$('network').value='56';$('network').onchange();render('Swap')}
  if(!pool)return panel('<h2>'+t+'</h2><p>'+(signer?'No verified pair configured here.':'Connect your wallet to load a configured pool.')+'</p>')
  if(t==='Limit')return orders()
  if(t==='Activity')return stats()
@@ -186,6 +196,7 @@ function liquidity(){
  })
 }
 function shop(offset=0n){
+ if(!market&&cfg.staticSite)return gallery()
  if(!market)return panel('<h2>NFT Marketplace</h2><p>Select a network above and connect your wallet. Only configured collections can accept payment.</p>')
  const chain=id(),collection=market,buyer=address
  panel('<h2>NFT Marketplace</h2><p>Pay and mint on '+(ids[chain]||'Local EVM')+'. Each purchase mints one edition to your connected wallet. Supply is local to this network.</p><div id=cards>Loading editions…</div>')
@@ -385,7 +396,33 @@ function nft(){
  return JSON.stringify({name,image,description:val('desc'),attributes:[{trait_type:'Category',value:val('kind')}]})
  }
  click('save',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([metadata()],{type:'application/json'}));a.download='metadata.json';a.click()})
- if(live)return
+ if(live){
+  if(cfg.staticSite&&[1,56,137,5042,42161,43114,8453,10].includes(id())){
+   $('panel').insertAdjacentHTML('beforeend','<section><b>Independent ERC-721</b><p>Deploy a new public Studio contract and mint to your wallet. Two gas fees. This is separate from official paid editions. Anyone can mint to this collection. Metadata is public and permanent.</p>'+action('own',signer?'Review deployment and mint':'Connect wallet')+'<div id=receipt></div></section>')
+   let personal
+   click('own',async()=>{
+    if(!signer)return connect()
+    const uri='data:application/json;base64,'+btoa(String.fromCharCode(...new TextEncoder().encode(metadata())))
+    if(uri.length>4096)throw Error('Shorten metadata to fit the collection.')
+    const chain=id(),check=()=>verifyUser(signer,chain)
+    await check()
+    if(!personal){
+     confirmTx('Deploy an independent public ERC-721 Studio on '+ids[chain]+'? You pay gas even if you later cancel minting.')
+     await check()
+     personal=await new ContractFactory(C.Studio.abi,C.Studio.bytecode,signer).deploy()
+     $('receipt').textContent='Studio '+personal.target
+     await personal.waitForDeployment()
+     $('own').textContent='Mint in this Studio'
+    }
+    confirmTx('Mint '+val('title')+' on '+ids[chain]+' at '+personal.target+' to '+address+'?')
+    await check()
+    if(await signer.provider.getCode(personal.target)==='0x')throw Error('Studio deployment not confirmed')
+    const receipt=await send(personal.create(uri))
+    $('receipt').textContent='Studio '+personal.target+' · NFT #'+receipt.logs.find(l=>l.fragment?.name==='Transfer').args[2]
+   })
+  }
+  return
+ }
  $('mint').disabled=!studio
  click('mint',async()=>{
  const uri='data:application/json;base64,'+btoa(String.fromCharCode(...new TextEncoder().encode(metadata())))
@@ -403,9 +440,9 @@ function bridge(){
   const track=key==='track'
   if(track&&!/^0x[0-9a-fA-F]{64}$/.test(val('burnHash')))throw Error('Enter a source EVM transaction hash')
   const request={source:domain('from'),...(track?{hash:val('burnHash')}:{destination:domain('to')})}
-  const response=await fetch('/cctp',{method:'POST',headers:{'X-ANTVERSE':'local','Content-Type':'application/json'},body:JSON.stringify(request)})
+  const response=cfg.staticSite?await fetch('https://iris-api.circle.com/v2/'+(track?'messages/'+request.source+'?transactionHash='+request.hash:'burn/USDC/fees/'+request.source+'/'+request.destination)):await fetch('/cctp',{method:'POST',headers:{'X-ANTVERSE':'local','Content-Type':'application/json'},body:JSON.stringify(request)})
   if(!response.ok)throw Error('Check the CCTP route or transaction hash')
-  const rows=await response.json()
+  const data=await response.json(),rows=cfg.staticSite&&track?data.messages.map(({status,eventNonce,delayReason})=>({status,eventNonce,delayReason})):data
   $('lookupResult').textContent=rows.length?json(rows):'No results yet.'
  })
  $('from').value='Ethereum';$('to').value='Arc';$('estimate').disabled=!live
@@ -433,7 +470,7 @@ function directory(){
 }
 function deploy(){
  const origin='0xf9fa938a18d73246298ef99c7d6d75dca7eb2a48'
- const allowed=[1,137,5042,42161,43114].includes(id())
+ const allowed=[1,137,5042,42161,43114,8453,10].includes(id())
  panel('<h2>Deploy contracts</h2><p>Real gas costs. Use only after independent review. Save each address in deployments.json. No automatic minting or funding.</p>'+(allowed?action('collection','Review paid NFT deployment'):'')+(allowed?action('token','Review CREATE2 deployment'):(id()===56?input('op','Operator multisig','0x…')+action('vaultBtn','Deploy BNB vault'):''))+(dep().ant&&id()!==56?action('pair','Deploy empty pool'):'')+(dep().market&&dep().pool?input('budget','30-day ANTVERSE budget')+action('vaultFarm','Deploy rewards vault'):'')+(rewards?action('sponsor','Fund or settle rewards'):''))
  async function create(name,...args){
  if(!signer||Number((await signer.provider.getNetwork()).chainId)!==id())throw Error('Connect the selected chain first')
@@ -484,5 +521,16 @@ function deploy(){
   await send(ant.approve(rewards.target,n));await send(rewards.fund())
  })
  if($('pair'))click('pair',()=>create('ExchangeV2',getAddress(dep().ant),getAddress(cfg.networks[ids[id()]])))
+}
+function gallery(){
+ panel('<h2>ANTVERSE collection</h2><p>Artwork preview · No paid editions deployed on this network. Select an artwork to inspect it.</p><div class=gallery>'+pieces.map(([key,name],i)=>'<button data-art="'+i+'"><img src="/platform/assets/nfts/'+key+'.webp" alt="">'+name+'</button>').join('')+'</div><div id=detail></div>')
+ for(const el of document.querySelectorAll('[data-art]'))el.onclick=()=>{const [key,name]=pieces[el.dataset.art];$('detail').innerHTML='<img style="width:100%" src="/platform/assets/nfts/'+key+'.webp" alt="'+name+'">'}
+}
+const pieces=[['queen_berenice','Queen Berenice'],['origin_ring','Origin Ring'],['anton-portrait','Anton'],['magical_potion','Magical Potion'],['dotx_universe_hand','Universe Hand']]
+if(cfg.staticSite){
+ document.querySelector('.artrow').innerHTML=pieces.map(([key,name],i)=>'<button data-go="Market" data-idx="'+i+'"><img alt="" src="/platform/assets/nfts/'+key+'.webp">'+name+'</button>').join('')
+ const initial=tabs.find(t=>encodeURIComponent(t)===location.hash.slice(1))
+ if(initial)page=initial
+ document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{if(!busy){say('');render(el.dataset.go);if(el.dataset.idx)document.querySelector('[data-art="'+el.dataset.idx+'"]')?.click();$('tabs').scrollIntoView()}})
 }
 if(live)render(page);else await run(connect)

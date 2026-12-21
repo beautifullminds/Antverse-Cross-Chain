@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ANTVERSE Exchange · BMverse</title>
+<meta name="description" content="Quote ANTv on BNB Chain, bridge USDC, explore Arc and design NFTs in the ANTVERSE studio.">
+<link rel="canonical" href="https://bmverse.io/dex/">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800;900&display=swap">
+<style>
+/*BASE*/
+body{background:radial-gradient(ellipse at 18% 32%,#06183588,transparent 43%),#030507;color:white;font:15px Inter,Arial,sans-serif}
+header,footer{padding:20px max(4vw,calc((100vw - 1200px)/2));border-color:#20262e}
+header strong,a.brand{display:flex;align-items:center;gap:12px;font:800 19px Montserrat,Arial;letter-spacing:2px;color:#fff}
+.brand svg{width:45px}a{text-decoration:none;color:#75a9ff}a:hover{text-decoration:underline}
+#mode,.tag{font:600 11px Inter,Arial;color:#00ff66;text-transform:uppercase;letter-spacing:1.6px}
+main{max-width:1230px;margin:0 auto;padding:0 18px}
+button,select,input,textarea{border-radius:10px;background:#11161e;border:1px solid #27303b}
+button:hover,button.selected{background:#142441;color:white}
+button:focus-visible,a:focus-visible{outline:2px solid #00ff66}
+#connect,.primary,button.primary{background:#2563eb;color:white;border:none;font-weight:700}
+button.primary:hover,#connect:hover{background:#3678ff}
+nav{margin:0 0 30px;border-bottom:1px solid #1b222e;padding:10px 0;gap:5px;justify-content:flex-start}
+nav button{font-size:14px;color:#a3aab5;padding:10px 13px}
+nav button.selected{color:#00ff66;background:#00ff6610}
+#network{max-width:180px}
+#desk{display:grid;grid-template-columns:1.32fr 1fr;gap:5%;align-items:start}
+#desk>*{min-width:0}
+aside{position:sticky;top:20px;padding:38px 0 0}
+h1,h2,h3{font-family:Montserrat,Arial,sans-serif}
+h1{margin:18px 0;font-size:clamp(44px,5.3vw,76px);letter-spacing:-.055em;line-height:1.04;font-weight:800}
+h1 span{background:linear-gradient(105deg,#347bff,#00ff98);background-clip:text;color:transparent}
+aside p{font-size:16px;max-width:435px;line-height:1.65;color:#abb7c8}
+aside button{margin:6px 8px 0 0;font-size:14px}
+canvas{display:block;width:100%;height:178px;margin:10px 0;mask-image:linear-gradient(90deg,transparent,black 9%,black 92%,transparent)}
+article{border-radius:24px;background:linear-gradient(145deg,#121923,#090c11 60%);border:1px solid #2b3543;box-shadow:0 20px 60px #0006;padding:26px}
+article section{background:#080c12;border:1px solid #222b35;border-radius:16px;margin:16px 0;padding:17px}
+article p,article small,label,footer,#min{color:#a3adbc;font-size:13px;line-height:1.6}
+article h2{font-weight:700;font-size:25px}article b{color:#fff}
+.chip{display:flex;align-items:center;gap:7px;border-radius:32px;background:#171d27;padding:6px 12px 6px 6px}
+.chip i{background:#2563eb;border-radius:50%;width:25px;text-align:center;line-height:25px;color:white;font-size:16px}
+.chip i:first-child{font-weight:800}
+#flip{margin:-28px auto;background:#111924;color:#00ff66;border-color:#090d12;font-size:20px}
+#feedback:not(:empty){margin:12px auto;padding:16px;border:1px solid #364452;color:#99c6ff;border-radius:12px}
+#receipt,article,details{overflow-wrap:anywhere}
+.gallery,.artrow{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.gallery button{padding:7px;font-size:13px}
+.gallery img,.artrow img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;display:block;margin-bottom:10px}
+.artrow{grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:45px}
+.artrow button{text-align:left;padding:9px 9px 16px;font-size:14px;min-width:0}
+.artrow button:hover{border-color:#00ff66}
+.artrow img{aspect-ratio:1.22}
+#collection{margin:36px 0 20px;border-top:1px solid #202733;padding-top:30px}
+#collection button{background:none;border:none;color:#00ff66}
+footer{border-top:1px solid #222}
+@media(max-width:850px){
+#desk{display:block}aside{position:relative;top:auto;padding:0;margin:0 auto 22px;max-width:540px}
+aside p,aside button,aside .tag{display:none}h1{font-size:clamp(25px,7.5vw,43px);margin:0}h1 br{display:none}canvas{position:absolute;inset:-20px 0 auto auto;width:28%;opacity:.45;height:70px;z-index:-1}
+header{padding:15px}header .row{width:100%}header .row>*{flex:1;font-size:13px;max-width:49%}
+nav{flex-wrap:nowrap;overflow:auto;white-space:nowrap;gap:0;margin-bottom:24px}nav button{padding:9px;flex:none}
+.artrow{grid-template-columns:repeat(2,1fr)}article{padding:17px}main{padding:0 12px}.brand svg{width:34px}a.brand{font-size:15px}#mode{font-size:9px;letter-spacing:.6px}
+section input{width:48%;font-size:24px}.chip{font-size:13px}#collection h2{font-size:17px}
+}
+</style></head>
+<body data-config="./config.json">
+<header><a class=brand href="/platform/"><svg viewBox="0 0 100 72" aria-hidden=true><path fill="#2563eb" d="M0 0H22L57 36 22 72H0L34 36Z"/><path fill="#00ff66" d="M55 24 78 0H100L78 24ZM55 48H78L100 72H78ZM56 28H68L76 36 68 44H56L64 36Z"/></svg>ANTVERSE</a><small id=mode>Mainnet</small><div class=row><select aria-label=Network id=network></select><button id=connect>Connect wallet</button></div></header>
+<main><nav id=tabs aria-label="Exchange tools"></nav>
+<div id=desk><aside><div class=tag>BMVERSE &nbsp; / &nbsp; DIGITAL ASSETS</div>
+<h1>ANTVERSE <br><span>Exchange</span></h1>
+<p>Trade ANTv on BNB Chain, move USDC across networks, or mint your artwork with NFT Studio.</p>
+<button data-go="Bridge">Bridge USDC ↗</button><button data-go="NFT Studio">Create NFT ↗</button>
+<canvas aria-hidden=true></canvas></aside>
+<div><article id=panel>Loading exchange…</article><div role=status id=feedback></div></div></div>
+<div id=collection class=row><h2>ANTVERSE collection</h2><button data-go="Market">Browse artwork ↗</button></div>
+<div class=artrow></div>
+</main><footer><a href="https://bscscan.com/token/0xf9FA938a18D73246298ef99C7d6D75DCA7Eb2A48">ANTv · BNB Chain ↗</a><span id=circle></span><a href="https://github.com/beautifullminds/Antverse-Cross-Chain">Source ↗</a></footer>
+<script>
+const wave=document.querySelector('canvas')
+function draw(){
+ const w=wave.width=wave.clientWidth*2,h=wave.height=wave.clientHeight*2,c=wave.getContext('2d')
+ let grad=c.createLinearGradient(0,0,w,0);grad.addColorStop(0,'#2563eb');grad.addColorStop(.5,'#00baff');grad.addColorStop(1,'#00ff66');c.fillStyle=grad
+ for(let j=0;j<36;j++)for(let i=0;i<140;i++){
+ const x=i/140,z=j/36,y=.47+.21*Math.sin(x*8+z*2)+.125*Math.cos(x*12-z*3)+.29*(z-.5)
+ c.globalAlpha=.2+.74*Math.pow(z,2);c.beginPath();c.arc(x*w,y*h,1+z,0,7);c.fill()
+ }}
+draw();addEventListener('resize',draw)
+import('./exchange.js').catch(()=>document.getElementById('panel').textContent='Exchange failed to load. Refresh in a current browser.')
+</script></body></html>
