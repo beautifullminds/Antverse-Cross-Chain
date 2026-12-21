@@ -9,7 +9,7 @@ const options=obj=>Object.entries(obj).map(([k,v])=>'<option value="'+k+'">'+v+'
 $('network').innerHTML=options(live?ids:{31337:'Local EVM'})
 $('circle').textContent=cfg.circle
 $('mode').textContent=live?'MAINNET • Real funds':'LOCAL TEST • Simulated balances'
-let signer,pool,market,studio,ant,usd,address,ad,ud,page='Swap',busy=false
+let rewards,signer,pool,market,studio,ant,usd,address,ad,ud,page='Swap',busy=false
 const id=()=>Number(val('network')),dep=()=>cfg.deployments[id()]||{}
 const contract=(name,a)=>new Contract(a,C[name].abi,signer)
 const short=a=>a.slice(0,6)+'…'+a.slice(-4)
@@ -32,25 +32,32 @@ async function connect(){
  signer=await p.getSigner();address=signer.address
  $('connect').textContent=short(address)
  const d=dep()
- market=studio=pool=null
+ rewards=market=studio=pool=null
  if(d.market){
   if(live&&(!cfg.plan||cfg.plan.collection.address!==getAddress(d.market)||cfg.plan.token!==getAddress(d.ant)||getAddress(d.usd)!==getAddress(cfg.networks[ids[id()]])))throw Error('Marketplace configuration mismatch')
   market=contract('Marketplace',d.market)
  }
  if(!live&&d.studio)studio=contract('Studio',d.studio)
  if(d.pool){
- const pair=contract('Pool',d.pool)
+ const pair=contract('ExchangeV2',d.pool)
  if(getAddress(d.ant)!==await pair.ant()||getAddress(d.usd)!==await pair.usd())throw Error('Pair mismatch')
  if(live&&id()!==56&&getAddress(d.usd)!==getAddress(cfg.networks[ids[id()]]))throw Error('USDC address mismatch')
  ant=contract('DemoToken',d.ant);usd=contract('DemoToken',d.usd)
- ad=Number(await ant.decimals());ud=Number(await usd.decimals());pool=pair
+ ad=Number(await ant.decimals());ud=Number(await usd.decimals())
+ await pair.outstanding()
+ pool=pair
+ if(d.rewards&&market){
+  const vault=contract('Rewards',d.rewards)
+  if(await vault.lp()!==pool.target||await vault.editions()!==market.target||await vault.reward()!==ant.target)throw Error('Rewards configuration mismatch')
+  rewards=vault
+ }
  }
  render(page)
 }
 click('connect',connect)
-$('network').onchange=()=>{signer=pool=market=studio=address=null;$('connect').textContent='Connect wallet';render(page)}
-if(live&&window.ethereum)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=pool=market=studio=null;$('connect').textContent='Reconnect';render(page)}})
-const tabs=['Swap','Buy','Liquidity','Bridge','Market','NFT Studio','Chains',...(live?['Deploy']:[])]
+$('network').onchange=()=>{signer=rewards=pool=market=studio=address=null;$('connect').textContent='Connect wallet';render(page)}
+if(live&&window.ethereum)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=rewards=pool=market=studio=null;$('connect').textContent='Reconnect';render(page)}})
+const tabs=['Swap','Limit','Buy','Liquidity','Farm','Activity','Bridge','Market','NFT Studio','Nesting','Chains',...(live?['Deploy']:[])]
 $('tabs').innerHTML=tabs.map(t=>'<button>'+t+'</button>').join('')
 for(const el of $('tabs').children)el.onclick=()=>{say('');render(el.textContent)}
 const input=(key,label,placeholder='0.00')=>'<label>'+label+'<input id="'+key+'" placeholder="'+placeholder+'"></label>'
@@ -67,13 +74,19 @@ function render(t){
  if(t==='NFT Studio')return nft()
  if(t==='Deploy')return deploy()
  if(!pool)return panel('<h2>'+t+'</h2><p>'+(signer?'No verified pair configured here.':'Connect your wallet to load a configured pool.')+'</p>')
+ if(t==='Limit')return orders()
+ if(t==='Activity')return stats()
+ if(t==='Farm'||t==='Nesting')return earn(t==='Nesting')
  if(t==='Buy')return buy()
  if(t==='Liquidity')return liquidity()
  swap(false)
 }
 function swap(sell){
  const [x,y,dx,dy,token]=sell?['ANTVERSE','USDC',ad,ud,ant]:['USDC','ANTVERSE',ud,ad,usd]
- panel('<div class=row><h2>Swap</h2><small>0.5% slippage</small></div><p>ANTVERSE / USDC · 0.30% pool fee</p><section><small id=bal>You pay</small><div class=row><input aria-label="You pay" id=amount inputmode=decimal placeholder="0.00"><b>'+x+'</b></div></section><button id=flip aria-label="Reverse direction">⇅</button><section><small>You receive</small><div class=row><input aria-label="You receive" readonly id=out placeholder="0.00"><b>'+y+'</b></div></section><p id=min>Enter an amount to get a pool quote.</p>'+action('trade','Swap '+x))
+ panel('<div class=row><h2>Swap</h2><small>0.5% slippage</small></div><p>ANTVERSE / USDC · 0.30% pool fee + 0.05% ANTVERSE fee</p><section><small id=bal>You pay</small><div class=row><input aria-label="You pay" id=amount inputmode=decimal placeholder="0.00"><b>'+x+'</b></div></section><button id=flip aria-label="Reverse direction">⇅</button><section><small>You receive</small><div class=row><input aria-label="You receive" readonly id=out placeholder="0.00"><b>'+y+'</b></div></section><p id=min>Enter an amount to get a pool quote.</p>'+action('trade','Swap '+x)+'<p id=reb></p><button id=claim disabled>Claim rebate</button>')
+ const reb=$('reb'),claim=$('claim')
+ pool.credits(address).then(n=>{reb.textContent='Rebates · '+fmt(n,ad)+' ANTVERSE';claim.disabled=!n}).catch(e=>say(e.message))
+ click('claim',async()=>{await send(pool.claim());swap(sell)})
  const bal=$('bal'),field=$('amount')
  token.balanceOf(address).then(n=>bal.textContent='You pay · Balance '+fmt(n,dx)).catch(e=>say(e.message))
  let quote,version=0
@@ -83,9 +96,9 @@ function swap(sell){
  const v=++version
  $('trade').disabled=true;$('out').value='';$('min').textContent='Checking…'
  try{
- const n=parse(val('amount'),dx),[q,r]=await Promise.all([pool.quote(sell,n),sell?pool.a():pool.b()]),m=minimum(q)
+ const n=parse(val('amount'),dx),[[q,fee,rebate],r]=await Promise.all([pool.preview(sell,n),sell?pool.a():pool.b()]),m=minimum(q)
  if(v!==version||field!==$('amount'))return
- $('out').value=fmt(q,dy);$('min').textContent='Minimum received '+fmt(m,dy)+' '+y+' · Price impact excluding fee '+pct(n*997n,r*1000n+n*997n)
+ $('out').value=fmt(q,dy);$('min').textContent='Minimum received '+fmt(m,dy)+' '+y+' · Price impact excluding fee '+pct((sell?n-fee:n)*997n,r*1000n+(sell?n-fee:n)*997n)+' · Fee '+fmt(fee,ad)+' ANTVERSE · Claimable rebate '+fmt(rebate,ad)
  quote={n,m,end:deadline()};$('trade').disabled=false
  }catch{if(v===version&&field===$('amount'))$('min').textContent='Check amount and available liquidity.'}
  }
@@ -178,7 +191,7 @@ function shop(offset=0n){
      const bytes=Uint8Array.from(atob(item.uri.split(',')[1]),c=>c.charCodeAt(0))
      const data=JSON.parse(new TextDecoder().decode(bytes))
      name=String(data.name||name)
-     if(/^https:\/\//.test(data.image)||/^ipfs:\/\//.test(data.image)){
+     if(/^data:image\/svg\+xml;base64,[a-zA-Z0-9+/=]+$/.test(data.image)||/^https:\/\//.test(data.image)||/^ipfs:\/\//.test(data.image)){
       const img=new Image()
       img.loading='lazy';img.referrerPolicy='no-referrer';img.style='width:100%;max-height:260px;object-fit:contain;display:block;margin-bottom:12px'
       img.src=data.image.replace(/^ipfs:\/\//,'https://ipfs.io/ipfs/')
@@ -220,8 +233,114 @@ function shop(offset=0n){
  load().catch(e=>cards.textContent=e.shortMessage||e.message)
 }
 
+function stats(){
+ panel('<h2>Pool activity</h2><p>ANTVERSE / USDC · On-chain fills only · UTC</p><div id=history>Reading trades…</div>')
+ const dest=$('history')
+ async function read(){
+  const latest=await signer.provider.getBlock('latest'),day=Math.floor(latest.timestamp/86400)
+  const [x,y,records]=await Promise.all([pool.a(),pool.b(),Promise.all(Array.from({length:7},(_,i)=>pool.daysUTC(day-i)))])
+  const max=records.reduce((best,d)=>d.volume>best?d.volume:best,1n)
+  const total=records.reduce((sum,d)=>sum+d.volume,0n)
+  dest.innerHTML='<section><small>Today · USDC volume</small><h2>'+fmt(records[0].volume,ud)+'</h2><p>'+records[0].trades+' trades · '+fmt(total,ud)+' USDC this week</p></section><section><small>Daily USDC volume</small>'+records.map((d,i)=>'<div class=bar><span>'+new Date((day-i)*86400000).toISOString().slice(5,10)+'</span><meter min=0 max=1000 value="'+Number(d.volume*1000n/max)+'"></meter><span>'+fmt(d.volume,ud)+'</span></div>').join('')+'</section><p>Today’s maker fees retained · '+fmt(records[0].makerFees,ad)+' ANTVERSE<br>Trader rebates · '+fmt(records[0].rebates,ad)+' ANTVERSE<br>Pool reserves · '+fmt(x,ad)+' ANTVERSE / '+fmt(y,ud)+' USDC</p>'
+ }
+ read().catch(e=>say(e.message))
+}
+function orders(){
+ panel('<h2>Limit orders</h2><p>Escrow your input until the order fills or you cancel it. Anyone can trigger a full fill when the pool meets the minimum. Expired orders need cancellation to return funds.</p><select id=side><option value=sell>Sell ANTVERSE for USDC</option><option value=buy>Buy ANTVERSE with USDC</option></select>'+input('size','Pay')+input('floor','Receive at least')+'<select id=duration><option value=3600>1 hour</option><option value=86400>1 day</option><option value=604800>7 days</option></select>'+action('place','Review limit order')+'<h3>Recent orders</h3><div id=book></div>'+input('order','Look up order ID')+action('lookup','Show order'))
+ const book=$('book')
+ click('place',async()=>{
+  const sell=val('side')==='sell',n=parse(val('size'),sell?ad:ud),m=parse(val('floor'),sell?ud:ad)
+  if(n<=0n||m<=0n)throw Error('Enter two positive amounts')
+  const expiry=(await signer.provider.getBlock('latest')).timestamp+Number(val('duration'))
+  confirmTx('Lock '+val('size')+(sell?' ANTVERSE':' USDC')+' for a minimum of '+val('floor')+(sell?' USDC':' ANTVERSE')+'?')
+  await approve(sell?ant:usd,n);const r=await send(pool.place(sell,n,m,expiry))
+  say('Order #'+r.logs.find(l=>l.fragment?.name==='Placed').args.id+' placed · '+r.hash);orders()
+ })
+ async function show(i){
+  const o=await pool.orders(i)
+  if(!o.amount)return false
+  const card=document.createElement('section'),own=o.trader===address
+  card.innerHTML='<b>#'+i+(own?' · Yours':'')+'</b><p>'+fmt(o.amount,o.sell?ad:ud)+(o.sell?' ANTVERSE':' USDC')+' → minimum '+fmt(o.minimum,o.sell?ud:ad)+(o.sell?' USDC':' ANTVERSE')+'<br>Expires '+new Date(Number(o.expiry)*1000).toLocaleString()+'</p>'
+  for(const method of own?['fill','cancel']:['fill']){
+   const b=document.createElement('button')
+   b.textContent=method==='fill'?'Trigger fill':'Cancel and refund'
+   b.onclick=()=>run(async()=>{
+    confirmTx(method+' order #'+i+'? The order owner receives the assets. You pay gas.')
+    await send(pool[method](i));orders()
+   })
+   card.append(b)
+  }
+  book.append(card);return true
+ }
+ pool.orderCount().then(async n=>{
+  if(!n)book.textContent='No orders yet.'
+  for(let i=n;i>0n&&i>n-8n;i--)await show(i)
+  if(!book.childElementCount)book.textContent='No recent open orders.'
+ }).catch(e=>say(e.message))
+ click('lookup',async()=>{book.replaceChildren();if(!await show(BigInt(val('order'))))book.textContent='No open order with that ID.'})
+}
+function earn(nft){
+ const title=nft?'NFT nesting':'LP farm'
+ if(!rewards)return panel('<h2>'+title+'</h2><p>No reward vault configured for this network.</p>')
+ panel('<h2>'+title+'</h2><section id=earned>Reading rewards…</section>'+action('harvest','Claim ANTVERSE')+(nft?'<p>Pair two paid editions in escrow. Both stay in the vault until you release them. Each pair earns one share. Select a pair to release it, or enter two owned token IDs to nest.</p><div id=pairs></div>'+input('parent','Parent token ID')+input('child','Child token ID')+action('nest','Approve both and nest')+action('release','Release pair by parent ID'):'<p>Staked LP tokens earn a proportional share of the LP stream. Withdraw at any time.</p>'+input('stakeN','LP amount')+action('stake','Stake LP')+action('withdraw','Withdraw LP'))+'<p id=period></p>')
+ const earned=$('earned'),period=$('period')
+ Promise.all([rewards.stakes(nft,address),rewards.pending(nft,address),rewards.streams(nft),rewards.finish(),pool.balanceOf(address)]).then(([p,n,s,end,available])=>{
+  earned.innerHTML='<small>Claimable ANTVERSE</small><h2>'+fmt(n,ad)+'</h2><p>'+(nft?p.units+' nested pairs':fmt(p.units,18)+' LP staked · '+fmt(available,18)+' LP available')+' · '+pct(p.units,s.total)+' of stream</p>'
+  period.textContent=end?'Scheduled rate for all participants · '+fmt(s.rate*86400n,ad)+' ANTVERSE/day through '+new Date(Number(end)*1000).toLocaleString():'Unfunded · deposits disabled'
+ }).catch(e=>say(e.message))
+ if(nft){
+  const vault=rewards,wallet=address,box=$('pairs')
+  async function pairs(start){
+   const total=(await vault.stakes(true,wallet)).units
+   box.replaceChildren()
+   for(let i=start;i<total&&i<start+10n;i++){
+    const a=await vault.parents(wallet,i),b=await vault.child(a)
+    const button=document.createElement('button')
+    button.textContent='Parent #'+a+' · Child #'+b
+    button.onclick=()=>{$('parent').value=a;$('child').value=b}
+    box.append(button)
+   }
+   for(const [label,next] of [['Previous',start-10n],['Next',start+10n]])if(next>=0n&&next<total){
+    const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>pairs(next).catch(e=>say(e.message));box.append(btn)
+   }
+  }
+  pairs(0n).catch(e=>say(e.message))
+ }
+ click('harvest',async()=>{await send(rewards.harvest(nft));earn(nft)})
+ if(nft){
+  click('nest',async()=>{
+   const a=BigInt(val('parent')),b=BigInt(val('child'))
+   if(a===b||await market.ownerOf(a)!==address||await market.ownerOf(b)!==address)throw Error('Choose two distinct editions you own')
+   confirmTx('Escrow NFTs #'+a+' and #'+b+' in '+rewards.target+'? Individual approvals may remain if nesting fails.')
+   for(const n of [a,b])if(await market.getApproved(n)!==rewards.target)await send(market.approve(rewards.target,n))
+   await send(rewards.nest(a,b));earn(true)
+  })
+  click('release',async()=>{await send(rewards.unnest(BigInt(val('parent'))));earn(true)})
+ }else{
+  for(const method of ['stake','withdraw'])click(method,async()=>{
+   const n=parse(val('stakeN'),18)
+   if(n<=0n)throw Error('Enter a positive amount')
+   confirmTx(method+' '+val('stakeN')+' LP at '+rewards.target+'?')
+   if(method==='stake'&&await pool.allowance(address,rewards.target)<n)await send(pool.approve(rewards.target,n))
+   await send(rewards[method](n));earn(false)
+  })
+ }
+}
+function designer(){
+ $('image').parentElement.insertAdjacentHTML('afterend','<section><div class=row><label>Artwork <select id=shape><option>Orbit</option><option>Crystal</option><option>Bloom</option></select></label><label>Accent <input type=color id=tint value="#55edcf"></label></div><img alt="Artwork preview" id=art><button id=useArt>Use generated artwork</button></section>')
+ function preview(){
+  const tint=val('tint')
+  const motif=val('shape')==='Orbit'?'<circle r="60" fill="url(#g)"/><ellipse rx="121" ry="31" transform="rotate(-28)"/>':val('shape')==='Crystal'?'<path fill="url(#g)" d="M0 -115 80 -12 0 110 -80 -12Z"/><path d="M0 -115 30 -12 0 110 -30 -12Z M-80 -12H80"/>':Array.from({length:9},(_,i)=>'<ellipse rx="100" ry="29" transform="rotate('+i*20+')"/>').join('')
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="'+tint+'"/><stop offset="1" stop-color="#6241c9"/></linearGradient></defs><rect x="-150" y="-150" width="300" height="300" fill="#0c1021"/><g stroke="'+tint+'" stroke-width="2" fill="none"><circle r="132" opacity=".4" stroke-dasharray="2 6"/>'+motif+'</g></svg>'
+  $('art').src='data:image/svg+xml;base64,'+btoa(svg)
+ }
+ $('shape').onchange=$('tint').oninput=preview;preview()
+ $('useArt').onclick=()=>{$('image').value=$('art').src;say('Selected artwork will be embedded in the metadata.')}
+}
+
 function nft(){
  panel('<h2>Create NFT</h2><p>ERC-721 · Prepare metadata for an edition. The buyer receives one NFT per purchase.</p>'+input('title','Name','Galaxy 01')+input('image','Artwork URI','ipfs://… or https://…')+'<label>Category <select id=kind>'+['Galaxy','Character','BMJewels','Potion'].map(k=>'<option>'+k+'</option>').join('')+'</select></label><p><textarea id=desc placeholder="Description"></textarea></p>'+action('save','Download metadata')+action('mint',studio?'Mint NFT':'Collection unavailable'))
+ designer()
  if(live)$('mint').remove()
  if(market){
   $('panel').insertAdjacentHTML('beforeend','<h3>List a paid edition</h3><p>Collection owner only. Prices and stock apply to the selected network.</p><select id=currency><option value=usd>USDC</option><option value=ant>ANTVERSE</option></select>'+input('price','Unit price')+input('stock','Editions')+input('treasury','Payment recipient','0x…')+action('list',live?'Prepare listing':'Publish listing'))
@@ -245,7 +364,7 @@ function nft(){
  }
  function metadata(){
  const name=val('title'),image=val('image')
- if(!name||!/^((ipfs|https):\/\/)\S+$/.test(image))throw Error('Enter name and artwork URL')
+ if(!name||image!==$('art').src&&!/^((ipfs|https):\/\/)\S+$/.test(image))throw Error('Enter name and artwork URL')
  return JSON.stringify({name,image,description:val('desc'),attributes:[{trait_type:'Category',value:val('kind')}]})
  }
  click('save',()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([metadata()],{type:'application/json'}));a.download='metadata.json';a.click()})
@@ -287,7 +406,7 @@ function directory(){
 function deploy(){
  const origin='0xf9fa938a18d73246298ef99c7d6d75dca7eb2a48'
  const allowed=[1,137,5042,42161,43114].includes(id())
- panel('<h2>Deploy contracts</h2><p>Real gas costs. Use only after independent review. Save each address in deployments.json. No automatic minting or funding.</p>'+(allowed?action('collection','Review paid NFT deployment'):'')+(allowed?action('token','Review CREATE2 deployment'):(id()===56?input('op','Operator multisig','0x…')+action('vaultBtn','Deploy BNB vault'):''))+(dep().ant&&id()!==56?action('pair','Deploy empty pool'):''))
+ panel('<h2>Deploy contracts</h2><p>Real gas costs. Use only after independent review. Save each address in deployments.json. No automatic minting or funding.</p>'+(allowed?action('collection','Review paid NFT deployment'):'')+(allowed?action('token','Review CREATE2 deployment'):(id()===56?input('op','Operator multisig','0x…')+action('vaultBtn','Deploy BNB vault'):''))+(dep().ant&&id()!==56?action('pair','Deploy empty pool'):'')+(dep().market&&dep().pool?input('budget','30-day ANTVERSE budget')+action('vaultFarm','Deploy rewards vault'):'')+(rewards?action('sponsor','Fund or settle rewards'):''))
  async function create(name,...args){
  if(!signer||Number((await signer.provider.getNetwork()).chainId)!==id())throw Error('Connect the selected chain first')
  confirmTx('Deploy '+name+' on '+ids[id()]+'?\n'+args.join('\n'))
@@ -325,6 +444,17 @@ function deploy(){
  say('Verified settings at '+p.token)
  })
  if(id()===56)click('vaultBtn',()=>create('Vault',origin,getAddress(val('op'))))
- if($('pair'))click('pair',()=>create('Pool',getAddress(dep().ant),getAddress(cfg.networks[ids[id()]])))
+ if($('vaultFarm'))click('vaultFarm',()=>create('Rewards',dep().pool,dep().market,parse(val('budget'),ad)))
+ if($('sponsor'))click('sponsor',async()=>{
+  if(await rewards.funded()){
+   if(BigInt((await signer.provider.getBlock('latest')).timestamp)<await rewards.finish())throw Error('Already funded. Settlement available after expiry.')
+   confirmTx('Send idle rewards back to the original sponsor '+await rewards.sponsor()+'?')
+   await send(rewards.settle());return
+  }
+  const n=await rewards.requiredFunding()
+  confirmTx('Sponsor '+fmt(n,ad)+' ANTVERSE for 30 days at '+rewards.target+'? After expiry, idle allocations can be returned to this wallet.')
+  await send(ant.approve(rewards.target,n));await send(rewards.fund())
+ })
+ if($('pair'))click('pair',()=>create('ExchangeV2',getAddress(dep().ant),getAddress(cfg.networks[ids[id()]])))
 }
 if(live)render(page);else await run(connect)

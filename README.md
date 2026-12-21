@@ -2,6 +2,33 @@
 
 Local development release, unaudited. No token, LP, NFT or vault has been deployed to a public chain by this package. No private keys are included.
 
+## Exchange V2
+
+Run `npm ci`, `npm test` and `npm start` with Node 24. Open http://127.0.0.1:8787. The default private demo uses simulated balances. An optional browser test uses Python Playwright and Chromium. Run `python browser_test.py` against a freshly started local demo with no wallet extensions.
+
+| Screen | Behavior |
+| --- | --- |
+| Swap | Constant-product ANTVERSE/USDC trades with a ten-minute deadline, minimum output, fee breakdown and ANTVERSE rebate claim |
+| Limit | Escrow a fixed input and specify minimum output. Anyone can trigger a full fill on the pool. The order owner receives output. Cancel to reclaim an unfilled order, including after expiry. |
+| Liquidity | Ratio matching, LP share previews, proportional redemption and fees retained in reserves |
+| Farm | Stake LP tokens, withdraw principal at any time and claim ANTVERSE separately |
+| Activity | Seven UTC dates of executed pool trades, counting the USDC side once. Orders, deposits and NFT activity do not count toward swap volume. |
+| NFT Studio | Generate Orbit, Crystal or Bloom artwork, choose a color, or provide an image URI. Use generated artwork to embed a snapshot in the metadata. |
+| Market and Nesting | Buy two editions, escrow them as a parent and child, view active pairs and release both by parent ID. The vault holds both tokens until release. Nesting does not alter their metadata. |
+
+### Fee and reward assumptions
+
+The 0.30% swap fee applies to the input used by the AMM. A separate ANTVERSE fee is 0.05% of gross sell input or gross buy output, rounded down in token base units. One fifth of that fee, rounded down, is credited to the trader for later claim. The rest accrues to liquidity providers inside the pool. With a 100 ANTVERSE sell, 0.05 is charged, 0.01 is claimable and 0.04 stays with LPs. The AMM prices the remaining 99.95 before its own fee. Reserve balances exclude unclaimed rebates and open order escrow.
+
+A separate 30-day schedule starts on funding. A single sponsor deposits the whole budget. The demo uses 30,000 test ANTVERSE. The LP stream gets 80% by staked LP amount and time. The nesting stream gets 20% by active pair count and time. Claims do not mint tokens. A stake or pair cannot earn during periods before it joins. Clicking, approvals, deposits alone and repeated nesting in the same block earn no extra allocation. Rates depend on other positions. No volume, price or yield target is guaranteed.
+
+After expiry, anyone may settle idle intervals and rate rounding back to the original sponsor. Earned but unpaid rewards stay reserved. Fractional index and user rounding dust can remain. Use the intended sponsor wallet for funding. Keep the pool, vault, treasury and NFT collection addresses distinct. Never send NFTs or tokens directly to the vault. Use stake or nest. Approvals can persist after failed operations.
+
+### Deployment changes
+
+The frontend requires ExchangeV2 for pool addresses. Deploy a fresh pool and use its address in the pool field. Existing LP shares do not migrate automatically. After configuring the pool and marketplace, use Deploy to create Rewards with the planned whole-token budget, record its address in rewards and restart. Verify lp, editions, reward and requiredFunding on chain. Fund or settle rewards handles the sponsor transaction and later settlement. No campaign runs on a public chain by default.
+
+This release uses one pair per configured chain. It includes no automatic order keeper, concentrated liquidity, multi-hop router, derivatives, automated market-making bot or liquidity capital. Network menus indicate available integrations. They do not establish funded markets. The local browser checks cover the app screens. Live Circle calls, external providers, multisig operations and chain deployments need separate verification.
 ## Paid NFT marketplace and address parity
 
 Local fixtures only. Do not send funds or NFTs to these addresses.
@@ -55,7 +82,7 @@ Open http://127.0.0.1:8787 in Chrome. On Linux or macOS use npm instead of npm.c
 
 Local mode creates fresh test tokens, a pool with 1,000,000 demo ANTVERSE and 10,000 demo USDC, and an ERC-721 collection. This arbitrary ratio is only a test fixture. Everything resets on restart. Never transfer assets to these development addresses. Keep the server on loopback.
 
-Try a swap of 1 USDC, reverse the arrow, or add both assets under Liquidity. LP shares have 18 decimals. The AMM charges 0.30% retained by the pool, with 0.5% minimum-output tolerance and a ten-minute trade deadline. The amounts in Add are maximums. Unused approvals may remain. NFT Studio accepts a hosted image URI and embeds the JSON in the token URI. Pin artwork separately for durability. Only the demo Studio permits free minting. Metadata cannot be changed by the creator.
+Try a swap of 1 USDC, reverse the arrow, or add both assets under Liquidity. LP shares have 18 decimals. The AMM charges 0.30% plus the ANTVERSE fee described above, with 0.5% minimum-output tolerance and a ten-minute trade deadline. The amounts in Add are maximums. Unused approvals may remain. NFT Studio accepts a hosted image URI and embeds the JSON in the token URI. Pin artwork separately for durability. Only the demo Studio permits free minting. Metadata cannot be changed by the creator.
 
 ## Circle connectivity
 
@@ -69,7 +96,7 @@ The Chains page lists the 39 mainnets in the [native USDC directory](https://dev
 2. Verify BNB chain 56 ANTVERSE at 0xf9FA938a18D73246298ef99C7d6D75DCA7Eb2A48, its decimals, mint authority, supply and exact-transfer behavior. Rebasing or taxed assets are unsupported. Choose a multisig on each chain and explicit outstanding issuance caps. Operator keys cannot be rotated in these contracts. Use a multisig whose signers can rotate.
 3. Copy deployments.example.json to deployments.json. To expose real wallet actions only after review, set $env:ENABLE_MAINNET="yes" in PowerShell and start the server. Unset with Remove-Item Env:ENABLE_MAINNET. Connect the intended wallet and verify chain and calldata before every signature. The local RPC proxy is disabled in this mode.
 4. Deploy the Vault once on BNB. Record the vault address. On Ethereum (1), Arc (5042), Polygon PoS (137), Arbitrum One (42161) and Avalanche C-Chain (43114), use the same plan.json and Review CREATE2 deployment for WrappedANTVERSE on each chain. Supply starts at zero. Save each address as ant. Restart after config changes. Check runtime code, source, parameters and chain IDs independently.
-5. Use Review paid NFT deployment and deploy Pool separately on each selected chain. Save market and pool and restart. Recheck USDC addresses before signing. Pool creation does not supply capital. The first depositor sets the ratio. Protect initial funding from front-running, verify reserves immediately before funding and use a private or atomic launch procedure reviewed by your team. Never use the demo price as a valuation.
+5. Use Review paid NFT deployment and deploy ExchangeV2 separately on each selected chain. Save market and pool and restart. Recheck USDC addresses before signing. Pool creation does not supply capital. The first depositor sets the ratio. Protect initial funding from front-running, verify reserves immediately before funding and use a private or atomic launch procedure reviewed by your team. Never use the demo price as a valuation.
 
 ## Manual ANTVERSE transfers
 

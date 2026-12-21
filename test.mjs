@@ -1,7 +1,7 @@
 import contracts from "./build.mjs";import {ContractFactory} from "ethers"
 import assert from 'node:assert/strict'
 import {start} from './local.mjs'
-const {signer,provider,ant,usd,pool:p,studio,stop}=await start()
+const {signer,provider,ant,usd,pool:p,studio,market,rewards,stop}=await start()
 try {
  const end=9999999999, user=await provider.getSigner(1)
  const send=async t=>(await t).wait()
@@ -24,7 +24,7 @@ try {
  const lp=await p.balanceOf(signer.address)-m
  assert(lp>0n)
  await send(p.remove(lp,1,1,end))
- assert.equal(await p.a(),await ant.balanceOf(p.target))
+ assert.equal(await p.a()+await p.outstanding(),await ant.balanceOf(p.target))
  assert.equal(await p.b(),await usd.balanceOf(p.target))
  await send(studio.connect(user).create('ipfs://sample'))
  assert.equal(await studio.ownerOf(1),user.address)
@@ -55,4 +55,51 @@ try {
   assert.equal(await vault.locked(dest),0n)
  }
  console.log('Passed local lock, issue, cap, redemption, release, operator and replay checks for five destination IDs')
+ const rebate=await p.credits(user.address)
+ assert(rebate>0n)
+ const initial=await ant.balanceOf(user.address)
+ await send(p.connect(user).claim())
+ assert.equal(await ant.balanceOf(user.address),initial+rebate)
+ await assert.rejects(p.connect(user).claim.staticCall())
+ const qty=10n**18n
+ await send(ant.approve(p.target,qty*2n))
+ await send(p.place(true,qty,10n**30n,end))
+ await assert.rejects(p.fill.staticCall(1))
+ await assert.rejects(p.connect(user).cancel.staticCall(1))
+ await send(p.cancel(1))
+ await send(p.place(true,qty,1,end))
+ await send(p.connect(user).fill(2))
+ await assert.rejects(p.fill.staticCall(2))
+ assert.equal(await ant.balanceOf(p.target),await p.a()+await p.outstanding())
+ await send(p.approve(rewards.target,lp))
+ await provider.send('evm_increaseTime',[300])
+ await send(rewards.stake(lp))
+ await assert.rejects(rewards.settle.staticCall())
+ await send(usd.approve(market.target,24000000))
+ for(const id of [1,2]){
+  await send(market.buy(1,usd.target,12000000,end))
+  await send(market.approve(rewards.target,id))
+ }
+ await assert.rejects(rewards.nest.staticCall(1,1))
+ await send(rewards.nest(1,2))
+ assert.equal(await market.ownerOf(2),rewards.target)
+ assert.equal(await rewards.parents(signer.address,0),1n)
+ await assert.rejects(rewards.connect(user).unnest.staticCall(1))
+ await provider.send('evm_increaseTime',[86400]);await provider.send('evm_mine',[])
+ for(const mode of [true,false]){
+  assert(await rewards.pending(mode,signer.address)>0n)
+  await send(rewards.harvest(mode))
+ }
+ await provider.send('evm_increaseTime',[31*86400]);await provider.send('evm_mine',[])
+ await assert.rejects(rewards.stake.staticCall(1))
+ const prior=await ant.balanceOf(signer.address)
+ await send(rewards.connect(user).settle())
+ assert(await ant.balanceOf(signer.address)>prior)
+ await assert.rejects(rewards.settle.staticCall())
+ await send(rewards.unnest(1))
+ await send(rewards.withdraw(lp))
+ for(const i of [1,2])assert.equal(await market.ownerOf(i),signer.address)
+ for(const mode of [true,false])await send(rewards.harvest(mode))
+ assert(await ant.balanceOf(rewards.target)<10n**18n)
+ console.log('Passed maker fee accounting, escrow, fills, cancellation, nesting, reward payouts, expiry and exits')
 } finally {stop();provider.destroy()}

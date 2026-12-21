@@ -18,7 +18,10 @@ export async function start(){
   return (await new ContractFactory(c.abi,c.bytecode,signer).deploy(...args)).waitForDeployment()
  }
  const ant=await deploy('DemoToken','ANTVERSE',18),usd=await deploy('DemoToken','USDC',6)
- const pool=await deploy('Pool',ant.target,usd.target),studio=await deploy('Studio'),market=await deploy('Marketplace',signer.address)
+ const pool=await deploy('ExchangeV2',ant.target,usd.target),studio=await deploy('Studio'),market=await deploy('Marketplace',signer.address)
+ const rewards=await deploy('Rewards',pool.target,market.target,30000n*10n**18n)
+ await (await ant.approve(rewards.target,30000n*10n**18n)).wait()
+ await (await rewards.fund()).wait()
  const treasury=(await provider.getSigner(2)).address
  for(const [name,asset,price] of [['Galaxy 01',usd,12000000n],['BMJewels 02',ant,500n*10n**18n]]){
  const uri='data:application/json;base64,'+Buffer.from(JSON.stringify({name,description:'Sample edition'})).toString('base64')
@@ -28,5 +31,5 @@ export async function start(){
  await (await ant.approve(pool.target,a)).wait()
  await (await usd.approve(pool.target,b)).wait()
  await (await pool.add(a,b,1,9999999999)).wait()
- return {rpc,provider,signer,ant,usd,pool,studio,market,stop}
+ return {rpc,provider,signer,ant,usd,pool,studio,market,rewards,stop}
 }
