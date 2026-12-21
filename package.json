@@ -5,9 +5,10 @@
   "main": "index.js",
   "scripts": {
     "artifacts": "node export.mjs",
-    "test": "node test.mjs && node parity.mjs",
+    "test": "node circle-test.mjs && node test.mjs && node parity.mjs",
     "plan": "node deterministic.mjs",
     "start": "node server.mjs",
+    "check-arc": "node circle.mjs arc",
     "check-circle": "node circle.mjs"
   },
   "keywords": [],
@@ -17,7 +18,10 @@
   "dependencies": {
     "@circle-fin/adapter-ethers-v6": "1.13.7",
     "@circle-fin/adapter-solana": "1.8.7",
+    "@circle-fin/app-kit": "1.24.2",
     "@circle-fin/bridge-kit": "1.17.7",
+    "@circle-fin/developer-controlled-wallets": "10.8.2",
+    "@circle-fin/smart-contract-platform": "10.8.2",
     "@foundry-rs/anvil": "1.7.1",
     "@openzeppelin/contracts": "5.4.0",
     "buffer": "6.0.3",

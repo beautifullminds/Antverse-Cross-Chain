@@ -14,6 +14,7 @@ with sync_playwright() as p:
   print(label,t.inner_text('#feedback')[:90],flush=True)
  def check(word):
   assert word in t.inner_text('#feedback'),t.inner_text('#feedback')
+ click('Circle');click('Check services');assert 'wallets' in t.inner_text('#access')
  click('NFT Studio');t.fill('#title','Test Orbit');click('Use generated artwork');click('Mint NFT');check('Minted')
  click('Market')
  for j in [1,2]:

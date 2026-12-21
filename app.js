@@ -1,3 +1,5 @@
+import {services,cleanup} from './circle-panel.js'
+import {switchArc} from './arc.mjs'
 import {BrowserProvider,JsonRpcProvider,Contract,ContractFactory,formatUnits as fmt,parseUnits as parse,getAddress} from 'ethers'
 import {chains,prepare} from './bridge.js'
 const $=id=>document.getElementById(id),val=id=>$(id).value.trim(),say=s=>$('feedback').textContent=s
@@ -26,7 +28,8 @@ async function run(fn){
 function click(key,fn){$(key).onclick=()=>run(fn)}
 async function connect(){
  if(live&&!window.ethereum)throw Error('An EVM browser wallet is required')
- if(live)await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x'+id().toString(16)}]})
+ if(live&&id()===5042)await switchArc(window.ethereum)
+ else if(live)await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x'+id().toString(16)}]})
  const p=live?new BrowserProvider(window.ethereum):new JsonRpcProvider(location.origin+'/rpc',31337,{pollingInterval:100,cacheTimeout:-1})
  if(Number((await p.getNetwork()).chainId)!==id())throw Error('Network mismatch')
  signer=await p.getSigner();address=signer.address
@@ -57,7 +60,7 @@ async function connect(){
 click('connect',connect)
 $('network').onchange=()=>{signer=rewards=pool=market=studio=address=null;$('connect').textContent='Connect wallet';render(page)}
 if(live&&window.ethereum)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=rewards=pool=market=studio=null;$('connect').textContent='Reconnect';render(page)}})
-const tabs=['Swap','Limit','Buy','Liquidity','Farm','Activity','Bridge','Market','NFT Studio','Nesting','Chains',...(live?['Deploy']:[])]
+const tabs=['Swap','Limit','Buy','Liquidity','Farm','Activity','Bridge','Market','NFT Studio','Nesting','Circle','Chains',...(live?['Deploy']:[])]
 $('tabs').innerHTML=tabs.map(t=>'<button>'+t+'</button>').join('')
 for(const el of $('tabs').children)el.onclick=()=>{say('');render(el.textContent)}
 const input=(key,label,placeholder='0.00')=>'<label>'+label+'<input id="'+key+'" placeholder="'+placeholder+'"></label>'
@@ -66,13 +69,18 @@ const panel=html=>$('panel').innerHTML=html
 const approve=async(t,n)=>{if(await t.allowance(address,pool.target)<n)await send(t.approve(pool.target,n))}
 const confirmTx=msg=>{if(live&&!confirm(msg))throw Error('Canceled')}
 function render(t){
+ cleanup()
  page=t
  for(const b of $('tabs').children)b.classList.toggle('selected',b.textContent===t)
+ if(t==='Circle')return services({cfg,connected:live&&id()===5042&&!!signer,address,panel,click,action,input,say,review:confirmTx,
+  bridge:()=>{render('Bridge');$('to').value='Arc'},goSwap:()=>render('Swap'),
+  selectArc:async()=>{$('network').value='5042';signer=pool=market=studio=rewards=address=null;await connect()}})
  if(t==='Chains')return directory()
  if(t==='Bridge')return bridge()
  if(t==='Market')return shop()
  if(t==='NFT Studio')return nft()
  if(t==='Deploy')return deploy()
+ if(t==='Buy'&&live&&id()===5042&&!pool)return render('Circle')
  if(!pool)return panel('<h2>'+t+'</h2><p>'+(signer?'No verified pair configured here.':'Connect your wallet to load a configured pool.')+'</p>')
  if(t==='Limit')return orders()
  if(t==='Activity')return stats()
@@ -112,6 +120,10 @@ function buy(){
  const chain=live?ids[id()]:'Local simulation'
  panel('<h2>Buy ANTVERSE</h2><p>1 · Get native USDC on '+chain+'</p><section id=destination></section><p id=path></p><p>2 · Check the amount received. Provider fees and exchange rates vary. Keep funds for network fees.</p>'+input('spend','USDC to swap')+action('review','Check balance and review swap'))
  $('destination').textContent=live?'Your wallet '+address+' · USDC contract '+usd.target:'Test funds only. Never send money to the demo.'
+ if(live&&id()===5042){
+  $('destination').insertAdjacentHTML('afterend',action('fiat','Fund USDC on Arc'))
+  $('fiat').onclick=()=>render('Circle')
+ }
  const path=$('path')
  if(live&&id()===56){panel('<p>Native Circle USDC funding unavailable on BNB.</p>');return}
  click('review',async()=>{
@@ -279,6 +291,11 @@ function orders(){
  }).catch(e=>say(e.message))
  click('lookup',async()=>{book.replaceChildren();if(!await show(BigInt(val('order'))))book.textContent='No open order with that ID.'})
 }
+// Reward accrual may write additional storage if the next block advances time.
+async function rewardCall(method,...args){
+ const call=rewards[method],gas=await call.estimateGas(...args)
+ return send(call(...args,{gasLimit:gas+100000n}))
+}
 function earn(nft){
  const title=nft?'NFT nesting':'LP farm'
  if(!rewards)return panel('<h2>'+title+'</h2><p>No reward vault configured for this network.</p>')
@@ -306,23 +323,23 @@ function earn(nft){
   }
   pairs(0n).catch(e=>say(e.message))
  }
- click('harvest',async()=>{await send(rewards.harvest(nft));earn(nft)})
+ click('harvest',async()=>{await rewardCall('harvest',nft);earn(nft)})
  if(nft){
   click('nest',async()=>{
    const a=BigInt(val('parent')),b=BigInt(val('child'))
    if(a===b||await market.ownerOf(a)!==address||await market.ownerOf(b)!==address)throw Error('Choose two distinct editions you own')
    confirmTx('Escrow NFTs #'+a+' and #'+b+' in '+rewards.target+'? Individual approvals may remain if nesting fails.')
    for(const n of [a,b])if(await market.getApproved(n)!==rewards.target)await send(market.approve(rewards.target,n))
-   await send(rewards.nest(a,b));earn(true)
+   await rewardCall('nest',a,b);earn(true)
   })
-  click('release',async()=>{await send(rewards.unnest(BigInt(val('parent'))));earn(true)})
+  click('release',async()=>{await rewardCall('unnest',BigInt(val('parent')));earn(true)})
  }else{
   for(const method of ['stake','withdraw'])click(method,async()=>{
    const n=parse(val('stakeN'),18)
    if(n<=0n)throw Error('Enter a positive amount')
    confirmTx(method+' '+val('stakeN')+' LP at '+rewards.target+'?')
    if(method==='stake'&&await pool.allowance(address,rewards.target)<n)await send(pool.approve(rewards.target,n))
-   await send(rewards[method](n));earn(false)
+   await rewardCall(method,n);earn(false)
   })
  }
 }
@@ -380,7 +397,18 @@ function nft(){
 function bridge(){
  const list=options(Object.fromEntries(chains.map(c=>[c.chain,c.chain.replaceAll('_',' ')])))
  panel('<h2>Bridge USDC</h2><p>Circle Bridge Kit · '+chains.length+' mainnets. Only USDC moves. Verify both wallet addresses and keep gas on both networks.</p><div class=row><select aria-label=Source id=from>'+list+'</select> → <select aria-label=Destination id=to>'+list+'</select></div><p>'+input('size','USDC')+'</p>'+action('estimate',live?'Review bridge fees':'Mainnet disabled in local test')+'<pre id=result></pre>')
- $('from').value='Ethereum';$('to').value='Base';$('estimate').disabled=!live
+ $('panel').insertAdjacentHTML('beforeend','<hr><h3>CCTP mainnet lookup</h3><p>Source and destination follow the selectors above. Protocol fees exclude gas and additional service charges.</p><button id=fees>Check USDC fees</button>'+input('burnHash','Source EVM transaction hash','0x…')+'<button id=track>Track attestation</button><pre id=lookupResult></pre>')
+ const domain=key=>chains.find(c=>c.chain===val(key))?.cctp?.domain
+ for(const key of ['fees','track'])click(key,async()=>{
+  const track=key==='track'
+  if(track&&!/^0x[0-9a-fA-F]{64}$/.test(val('burnHash')))throw Error('Enter a source EVM transaction hash')
+  const request={source:domain('from'),...(track?{hash:val('burnHash')}:{destination:domain('to')})}
+  const response=await fetch('/cctp',{method:'POST',headers:{'X-ANTVERSE':'local','Content-Type':'application/json'},body:JSON.stringify(request)})
+  if(!response.ok)throw Error('Check the CCTP route or transaction hash')
+  const rows=await response.json()
+  $('lookupResult').textContent=rows.length?json(rows):'No results yet.'
+ })
+ $('from').value='Ethereum';$('to').value='Arc';$('estimate').disabled=!live
  const json=o=>JSON.stringify(o,(k,v)=>typeof v==='bigint'?String(v):v,2)
  click('estimate',async()=>{
  const from=val('from'),to=val('to'),n=val('size')
@@ -449,7 +477,7 @@ function deploy(){
   if(await rewards.funded()){
    if(BigInt((await signer.provider.getBlock('latest')).timestamp)<await rewards.finish())throw Error('Already funded. Settlement available after expiry.')
    confirmTx('Send idle rewards back to the original sponsor '+await rewards.sponsor()+'?')
-   await send(rewards.settle());return
+   await rewardCall('settle');return
   }
   const n=await rewards.requiredFunding()
   confirmTx('Sponsor '+fmt(n,ad)+' ANTVERSE for 30 days at '+rewards.target+'? After expiry, idle allocations can be returned to this wallet.')
