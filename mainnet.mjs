@@ -70,3 +70,79 @@ export function bsc({signer,panel,click,send,say,confirmTx,connect},sell=false){
   field.oninput()
  })
 }
+
+const manager='0x46a15b0b27311cedf172ab29e4f4766fbe7f4364'
+const positions=[
+ 'function factory() view returns(address)',
+ 'function ownerOf(uint256) view returns(address)',
+ 'function positions(uint256) view returns(uint96,address,address,address,uint24,int24,int24,uint128,uint256,uint256,uint128,uint128)',
+ 'function mint((address,address,uint24,int24,int24,uint256,uint256,uint256,uint256,address,uint256)) payable returns(uint256,uint128,uint256,uint256)',
+ 'function decreaseLiquidity((uint256,uint128,uint256,uint256,uint256)) payable returns(uint256,uint256)',
+ 'function collect((uint256,address,uint128,uint128)) payable returns(uint256,uint256)',
+ 'function multicall(bytes[]) payable returns(bytes[])'
+]
+export function liquidityV3({signer,panel,click,send,confirmTx,connect,say}){
+ panel('<h2>Liquidity</h2><p>ANTv / USDT · BNB Chain · PancakeSwap V3 · 0.01%</p><p>Full range positions earn a share of trading fees. You can lose value as prices change. Verify the pool price independently before providing liquidity.</p>'+
+ (signer?'<section><label>Maximum USDT<input id=uMax inputmode=decimal placeholder="0.00"></label><label>Maximum ANTv<input id=aMax inputmode=decimal placeholder="0.00"></label><button class=primary id=provide>Review full range deposit</button></section><section><label>Position NFT ID<input id=posId inputmode=numeric></label><button id=inspect>Inspect</button> <button id=fees>Collect fees</button> <button id=removeLP>Remove 100% and collect</button><p id=owned></p></section>':'<button id=lpConnect class=primary>Connect to manage positions</button>')+
+ '<p><a target=_blank rel=noreferrer href="https://pancakeswap.finance/add/'+usdt+'/'+token+'/100?chain=bsc">Custom price range ↗</a> · <a href="https://bscscan.com/address/'+manager+'" target=_blank rel=noreferrer>Position manager ↗</a></p>')
+ if(!signer)return click('lpConnect',connect)
+ const m=new Contract(manager,positions,signer),who=signer.address
+ const check=async()=>{
+  await verifyUser(signer,56)
+  const f=new Contract(factory,['function getPool(address,address,uint24) view returns(address)'],signer)
+  if((await m.factory()).toLowerCase()!==factory||(await f.getPool(usdt,token,100)).toLowerCase()!==pool)throw Error('Unexpected pool')
+ }
+ const show=(u,a)=>formatUnits(u,18)+' USDT + '+formatUnits(a,9)+' ANTv'
+ const until=()=>Math.floor(Date.now()/1000)+300
+ const lower=x=>x*995n/1000n
+ click('provide',async()=>{
+  await check()
+  const u=parseUnits($('uMax').value,18),a=parseUnits($('aMax').value,9)
+  if(u<=0n||a<=0n)throw Error('Enter both amounts')
+  for(const [addr,n,name,dec] of [[usdt,u,'USDT',18],[token,a,'ANTv',9]]){
+   const coin=new Contract(addr,asset,signer)
+   if(await coin.decimals()!==BigInt(dec)||await coin.balanceOf(who)<n)throw Error('Check '+name+' balance and decimals')
+   if(await coin.allowance(who,manager)<n){
+    confirmTx('Approve up to '+formatUnits(n,dec)+' '+name+' for '+manager+'? Unspent allowance may remain.')
+    await check()
+    await send(coin.approve(manager,n))
+   }
+  }
+  const args=[usdt,token,100,-887272,887272,u,a,0,0,who,until()]
+  const [,,x,y]=await m.mint.staticCall(args)
+  if(!lower(x)||!lower(y))throw Error('Insufficient two-sided liquidity')
+  args[7]=lower(x);args[8]=lower(y)
+  confirmTx('Create full range BNB Chain position for '+who+'?\nExpected '+show(x,y)+'\nMaximum '+show(u,a)+'\nMinimum '+show(args[7],args[8])+' plus gas.')
+  await check()
+  await m.mint.staticCall(args)
+  const receipt=await send(m.mint(args))
+  const nft=receipt.logs.find(l=>l.address.toLowerCase()===manager&&l.topics.length===4&&BigInt(l.topics[1])===0n)
+  if(nft){$('posId').value=BigInt(nft.topics[3]).toString();say('Position #'+$('posId').value+' · '+receipt.hash)}
+ })
+ for(const key of ['inspect','fees','removeLP'])click(key,async()=>{
+  await check()
+  const n=BigInt($('posId').value)
+  if(await m.ownerOf(n)!==who)throw Error('This wallet does not own this position')
+  const p=await m.positions(n)
+  if(p[2].toLowerCase()!==usdt||p[3].toLowerCase()!==token||p[4]!==100n)throw Error('Wrong pair or fee tier')
+  $('owned').textContent='Position #'+n+' · Ticks '+p[5]+' to '+p[6]+' · Liquidity units '+p[7]
+  if(key==='inspect')return
+  const calls=[],max=(1n<<128n)-1n
+  let msg='Collect all owed tokens for position #'+n
+  if(key==='removeLP'){
+   if(!p[7])throw Error('No liquidity to remove')
+   const args=[n,p[7],0,0,until()]
+   const [x,y]=await m.decreaseLiquidity.staticCall(args)
+   if(!lower(x)&&!lower(y))throw Error('Too small to withdraw with protection')
+   args[2]=lower(x);args[3]=lower(y)
+   calls.push(m.interface.encodeFunctionData('decreaseLiquidity',[args]))
+   msg='Withdraw all liquidity from #'+n+' and collect. Minimum '+show(args[2],args[3])
+  }
+  calls.push(m.interface.encodeFunctionData('collect',[[n,who,max,max]]))
+  await m.multicall.staticCall(calls)
+  confirmTx(msg+' to '+who+' on BNB Chain? Gas extra.')
+  await check()
+  await send(m.multicall(calls))
+  $('owned').textContent='Refresh position with Inspect'
+ })
+}

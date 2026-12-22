@@ -2,13 +2,24 @@
 
 ## Public terminal at [bmverse.io/dex](https://bmverse.io/dex/)
 
-The default static build quotes the existing ANTv/USDT PancakeSwap V3 market on BNB Chain. Liquidity can be too thin to sell even small amounts. Inspect both directions and review approvals, output limits and gas in your wallet. No trade is guaranteed. The LP link opens an external service. NFT Studio can export metadata and deploy an independent open-mint contract. That contract is separate from the official paid collection. Private Circle services and fiat purchases are disabled on the static site.
+The default static build quotes the existing ANTv/USDT PancakeSwap V3 market on BNB Chain. Liquidity can be too thin to sell even small amounts. Inspect both directions and review approvals, output limits and gas in your wallet. No trade is guaranteed. Liquidity supports creating full-range V3 positions, inspecting a position ID, fee collection and full withdrawal through the PancakeSwap V3 position manager. Custom range configuration opens PancakeSwap. These live writes require wallet authorization and have not been exercised with real funds. NFT Studio can export metadata and deploy an independent open-mint contract. That contract is separate from the official paid collection. Private Circle services and fiat purchases are disabled on the static site.
 
 Run `npm ci`, `npm test` and `node publish.mjs` with Node 22 on Linux. Serve `dist` as the site root and visit `/dex/`. Publish just the contents of `dist/dex` under the existing site's dex directory. Preserve the rest of the site. No server secrets belong in static files.
 
 ### Activating official markets
 
 After reviewing and deploying the BNB vault, prepare the production plan and recompute both salts as described below. Set RPC_56, RPC_1, RPC_137, RPC_5042, RPC_42161, RPC_43114, RPC_8453 and RPC_10 to trusted endpoints. Run `node preflight.mjs` before any destination deployment. For a configured release use `PUBLISH_REGISTRY=yes node publish.mjs` with verified deployments.json entries. This checks occupied addresses, backing and selected contract fields. Verify code, owners, reward contracts and token addresses independently. The bridge relies on the operator to attest actual deposits and burns. Per-chain caps alone cannot enforce aggregate backing.
+
+## Marketplace and LP vault release
+
+The standalone marketplace entry is [bmverse.io/dex/market/](https://bmverse.io/dex/market/). Serve the entire dex folder including market/index.html. The buyer selects the network on each asset. Payment and minting occur on that same network. No checkout sends funds while the deployment registry is empty.
+
+The catalog combines the 32 names in [BMverse frontend](https://github.com/beautifullminds/bmverse-frontend/blob/61cee9bdf296c456979b3ef8b7b63c72cad0f698/platform/lib/nfts.ts), additional platform artwork, five galaxy images and six epic assets. The 51 entries are proposed editions. Review the titles, artwork associations, rights and availability before listing. Missing images block checkout. Prices were sampled once per character from 100 to 1,000 ETH inclusive and saved in catalog.json. Galaxy editions cost 10,000 ETH each. ETH quotes settle in 18-decimal WETH. Other items start at 100 USDC using six decimals. No automatic fiat conversion is performed.
+
+1. Verify and pin durable media before creating listings. Changing an image URL changes the embedded metadata. Independently verify the payment token contract on each chain. Omit ETH listings where no approved WETH exists.
+2. Set treasury, weth, usd and market per chain in deployments.json. Generate unsigned multisig data with `node listings.mjs 1 AV003 1` for one edition of AV003 on Ethereum. Review the arguments with the collection owner. Record the confirmed Listed event number in that chain's items object under AV003. Each network needs separate inventory. Do not list the same global one-of-one on multiple networks.
+3. Run the registry build above. It checks each configured listing's payment token, precision, treasury, metadata, availability and price. The UI checks again before submitting. These checks cannot prove the authenticity of a token solely from its decimals.
+4. Deploy LPVault against an independently verified ExchangeV2 pool and set lpVault on that chain. The ERC-4626 vault holds fungible LP tokens. It uses 24-decimal shares for 18-decimal LP assets. Depositing does not stake in Rewards. The separate bridge vault holds backing on BNB Chain. V3 NFT positions stay in their owner's wallet.
 
 ## Local contracts and deployment guide
 
@@ -52,9 +63,9 @@ Local fixtures only. Do not send funds or NFTs to these addresses.
 
 The suffix checks use EIP-55 casing. Some wallets display lowercase addresses. One ERC-721 collection per network shares the same address. Each paid mint gets a sequential ID. Identify the NFT by chain ID, collection and token ID together. Each network has independent inventory. A unique item listed once on seven networks can sell seven times. For a global one-of-one, list on one network only.
 
-In Market, select the network using the header, connect the wallet and choose an edition. Each listing has a single fixed currency, either native USDC or ANTVERSE. The buyer needs that asset and gas on the chosen network. An allowance transaction may precede checkout. The buy transaction transfers the exact price to the listed treasury and mints to the buyer atomically. A revert leaves the NFT unminted and payment uncollected. Gas and prior approvals may remain. No automatic cross-chain payment, card capture or royalty distribution occurs.
+In the local demo, select the network using the header, connect the wallet and choose an edition. Each listing has a single fixed currency, either native USDC or ANTVERSE. The buyer needs that asset and gas on the chosen network. An allowance transaction may precede checkout. The buy transaction transfers the exact price to the listed treasury and mints to the buyer atomically. A revert leaves the NFT unminted and payment uncollected. Gas and prior approvals may remain. No automatic cross-chain payment, card capture or royalty distribution occurs.
 
-Use NFT Studio to prepare metadata and a listing per network. The collection owner can publish directly. Other wallets export unsigned list calldata for independent review and execution by the owner multisig. Check chain, collection, decimals, treasury, supply, price and metadata. To delist, the owner calls close(item). Existing editions stay transferable. Prefer pinned IPFS assets. The demo has two test editions and a separate free mint fixture. Production uses only the paid collection.
+For custom editions outside the public catalog, use NFT Studio to prepare metadata and a listing per network. The collection owner can publish directly. Other wallets export unsigned list calldata for independent review and execution by the owner multisig. Check chain, collection, decimals, treasury, supply, price and metadata. To delist, the owner calls close(item). Existing editions stay transferable. Prefer pinned IPFS assets. The demo has two test editions and a separate free mint fixture. Production uses only the paid collection.
 
 ### Regenerate production salts
 

@@ -56,17 +56,38 @@ nav{flex-wrap:nowrap;overflow:auto;white-space:nowrap;gap:0;margin-bottom:24px}n
 .artrow{grid-template-columns:repeat(2,1fr)}article{padding:17px}main{padding:0 12px}.brand svg{width:34px}a.brand{font-size:15px}#mode{font-size:9px;letter-spacing:.6px}
 section input{width:48%;font-size:24px}.chip{font-size:13px}#collection h2{font-size:17px}
 }
+body[data-view="Market"] :is(aside,#collection,.artrow){display:none}
+body[data-view="Market"] #desk{display:block}
+body[data-view="Market"] article{max-width:none;background:none;box-shadow:none;border:0;padding:0 0 48px}
+body[data-view="Market"] h2{font-size:clamp(26px,4vw,48px);margin:16px 0}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 22px}
+.filters button{padding:9px 14px;font-size:14px}
+.filters .selected{color:#00ff66;border-color:#00ff6680}
+#searchArt{width:min(320px,100%);font-size:15px;padding:13px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:18px}
+.tiles button{display:flex;flex-direction:column;text-align:left;min-width:0;padding:10px 10px 18px;gap:9px;background:linear-gradient(155deg,#152034,#090e17);border-radius:18px}
+.tiles button:hover{border-color:#2563eb}
+.tiles img,.placeholder,.checkout img{display:block;width:100%;aspect-ratio:1;border-radius:12px;object-fit:contain;background:#04080f}
+.tiles b{font-size:16px;line-height:1.35}
+.tiles strong,.checkout strong{margin-top:auto;color:#00ff66}
+.placeholder{display:grid;place-items:center;color:#acb8ce;font-size:13px;background:radial-gradient(ellipse at bottom,#162c53,#080b12)}
+.checkout{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5%;margin-top:24px}
+.checkout strong{font-size:24px}
+.checkout select{display:block;width:100%;padding:14px;margin-top:8px}
+.checkout p,.notice{font-size:15px}
+.notice{padding:14px;border:1px solid #495774;border-radius:12px;color:#bdd5ff}
+@media(max-width:700px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tiles b,.tiles strong{font-size:13px}.tiles small{font-size:10px}.filters button{font-size:12px;padding:7px}.checkout{display:block}.checkout img{max-height:320px;margin-bottom:18px}.tiles button{padding:6px 6px 14px}}
 </style></head>
-<body data-config="./config.json">
+<body data-config="/dex/config.json">
 <header><a class=brand href="/platform/"><svg viewBox="0 0 100 72" aria-hidden=true><path fill="#2563eb" d="M0 0H22L57 36 22 72H0L34 36Z"/><path fill="#00ff66" d="M55 24 78 0H100L78 24ZM55 48H78L100 72H78ZM56 28H68L76 36 68 44H56L64 36Z"/></svg>ANTVERSE</a><small id=mode>Mainnet</small><div class=row><select aria-label=Network id=network></select><button id=connect>Connect wallet</button></div></header>
 <main><nav id=tabs aria-label="Exchange tools"></nav>
 <div id=desk><aside><div class=tag>BMVERSE &nbsp; / &nbsp; DIGITAL ASSETS</div>
 <h1>ANTVERSE <br><span>Exchange</span></h1>
 <p>Trade ANTv on BNB Chain, move USDC across networks, or mint your artwork with NFT Studio.</p>
-<button data-go="Bridge">Bridge USDC ↗</button><button data-go="NFT Studio">Create NFT ↗</button>
+<button data-go="Market">NFT marketplace ↗</button><button data-go="NFT Studio">Create NFT ↗</button>
 <canvas aria-hidden=true></canvas></aside>
 <div><article id=panel>Loading exchange…</article><div role=status id=feedback></div></div></div>
-<div id=collection class=row><h2>ANTVERSE collection</h2><button data-go="Market">Browse artwork ↗</button></div>
+<div id=collection class=row><h2>ANTVERSE collection</h2><button data-go="Market">Open marketplace ↗</button></div>
 <div class=artrow></div>
 </main><footer><a href="https://bscscan.com/token/0xf9FA938a18D73246298ef99C7d6D75DCA7Eb2A48">ANTv · BNB Chain ↗</a><span id=circle></span><a href="https://github.com/beautifullminds/Antverse-Cross-Chain">Source ↗</a></footer>
 <script>
@@ -79,5 +100,5 @@ function draw(){
  c.globalAlpha=.2+.74*Math.pow(z,2);c.beginPath();c.arc(x*w,y*h,1+z,0,7);c.fill()
  }}
 draw();addEventListener('resize',draw)
-import('./exchange.js').catch(()=>document.getElementById('panel').textContent='Exchange failed to load. Refresh in a current browser.')
+import('/dex/exchange.js').catch(()=>document.getElementById('panel').textContent='Exchange failed to load. Refresh in a current browser.')
 </script></body></html>

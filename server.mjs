@@ -13,7 +13,7 @@ const mintSession=onramp(live)
 let lastCheck=0,report
 if(live&&fs.existsSync('plan.json'))validate(JSON.parse(read('plan.json')))
 const config={live,onramp:!!mintSession,plan:live&&fs.existsSync('plan.json')?await plan(JSON.parse(read('plan.json'))):null,circle:await status(),contracts,networks:JSON.parse(read('networks.json')),
- deployments:live?JSON.parse(read('deployments.json')):{31337:Object.fromEntries(['ant','usd','pool','studio','market','rewards'].map(k=>[k,demo[k].target]))}}
+ deployments:live?JSON.parse(read('deployments.json')):{31337:Object.fromEntries(['ant','usd','pool','studio','market','rewards','lpVault'].map(k=>[k,demo[k].target]))}}
 const bundle=await build({entryPoints:['app.js'],bundle:true,format:'esm',write:false,minify:true,define:{'process.env.NODE_ENV':'"production"'},inject:['./shim.js']})
 const origin='http://127.0.0.1:8787'
 http.createServer(async(req,res)=>{

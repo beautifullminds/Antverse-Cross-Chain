@@ -5,6 +5,20 @@ const {signer,provider,ant,usd,pool:p,studio,market,rewards,stop}=await start()
 try {
  const end=9999999999, user=await provider.getSigner(1)
  const send=async t=>(await t).wait()
+ {
+ const vault=await new ContractFactory(contracts.LPVault.abi,contracts.LPVault.bytecode,signer).deploy(p.target)
+ await vault.waitForDeployment()
+ const stake=10n**12n, shares=await vault.previewDeposit(stake), initial=await p.balanceOf(signer.address)
+ await send(p.approve(vault.target,stake))
+ await assert.rejects(vault.enter.staticCall(stake,shares+1n))
+ await send(vault.enter(stake,shares))
+ assert.equal(await vault.balanceOf(signer.address),shares)
+ await assert.rejects(vault.connect(user).exit.staticCall(shares,stake))
+ await assert.rejects(vault.exit.staticCall(shares,stake+1n))
+ await send(vault.exit(shares,stake))
+ assert.equal(await p.balanceOf(signer.address),initial)
+ console.log("Passed LP vault deposit, minimums, ownership and withdrawal")
+ }
  const k=async()=>await p.a()*await p.b()
  for (const sell of [true,false]){
   const token=sell?ant:usd,other=sell?usd:ant,n=sell?10n**19n:1000000n
@@ -102,4 +116,28 @@ try {
  for(const mode of [true,false])await send(rewards.harvest(mode))
  assert(await ant.balanceOf(rewards.target)<10n**18n)
  console.log('Passed maker fee accounting, escrow, fills, cancellation, nesting, reward payouts, expiry and exits')
+ const {catalog,terms,eth,verifyListing}=await import('./terms.mjs')
+ assert.equal(catalog.length,new Set(catalog.map(x=>x.key)).size)
+ for(const art of catalog){
+  if(art.category==='Galaxy')assert.equal(art.price,10000)
+  else if(art.category==='Character')assert(Number.isInteger(art.price)&&art.price>=100&&art.price<=1000)
+  else assert(art.price>=100)
+  if(!art.image)assert.throws(()=>terms(art,{}))
+ }
+ for(const category of ['Galaxy','Character','BMJewels']){
+  const art=catalog.find(x=>x.category===category&&x.image)
+  const coin=eth(art)?ant:usd
+  const t=terms(art,{weth:ant.target,usd:usd.target,treasury:user.address})
+  const before=await coin.balanceOf(user.address)
+  await send(market.list(t.asset,t.treasury,t.price,1,t.uri))
+  const item=await market.items()
+  verifyListing(await market.listings(item),t)
+  await send(coin.approve(market.target,t.price))
+  await send(market.buy(item,t.asset,t.price,end))
+  assert.equal(await coin.balanceOf(user.address),before+t.price)
+  assert.equal(await market.tokenURI(await market.count()),t.uri)
+  assert.equal(await market.ownerOf(await market.count()),signer.address)
+  assert.throws(()=>verifyListing({ ...t,remaining:0n },t))
+ }
+ console.log('Passed catalog price rules and exact 18/6 decimal purchases using test assets')
 } finally {stop();provider.destroy()}

@@ -19,6 +19,7 @@ export async function start(){
  }
  const ant=await deploy('DemoToken','ANTVERSE',18),usd=await deploy('DemoToken','USDC',6)
  const pool=await deploy('ExchangeV2',ant.target,usd.target),studio=await deploy('Studio'),market=await deploy('Marketplace',signer.address)
+ const lpVault=await deploy('LPVault',pool.target)
  const rewards=await deploy('Rewards',pool.target,market.target,30000n*10n**18n)
  await (await ant.approve(rewards.target,30000n*10n**18n)).wait()
  await (await rewards.fund()).wait()
@@ -31,5 +32,5 @@ export async function start(){
  await (await ant.approve(pool.target,a)).wait()
  await (await usd.approve(pool.target,b)).wait()
  await (await pool.add(a,b,1,9999999999)).wait()
- return {rpc,provider,signer,ant,usd,pool,studio,market,rewards,stop}
+ return {rpc,provider,signer,ant,usd,pool,studio,market,rewards,lpVault,stop}
 }

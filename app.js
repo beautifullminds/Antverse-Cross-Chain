@@ -1,3 +1,5 @@
+import {liquidityV3} from './mainnet.mjs'
+import {catalog,networks,terms,verifyListing,eth,label} from './terms.mjs'
 import {bsc,verifyUser} from './mainnet.mjs'
 import {services,cleanup} from './circle-panel.js'
 import {switchArc} from './arc.mjs'
@@ -62,7 +64,7 @@ async function connect(){
 click('connect',connect)
 $('network').onchange=()=>{signer=rewards=pool=market=studio=address=null;$('connect').textContent='Connect wallet';render(page)}
 if(live&&window.ethereum?.on)for(const evt of ['accountsChanged','chainChanged'])window.ethereum.on(evt,()=>{if(!busy){signer=rewards=pool=market=studio=null;$('connect').textContent='Reconnect';render(page)}})
-const tabs=['Swap','Limit','Buy','Liquidity','Farm','Activity','Bridge','Market','NFT Studio','Nesting','Circle','Chains',...(live&&!cfg.staticSite?['Deploy']:[])]
+const tabs=['Swap','Limit','Buy','Liquidity','Vault','Farm','Market','Activity','Bridge','NFT Studio','Nesting','Circle','Chains',...(live&&!cfg.staticSite?['Deploy']:[])]
 $('tabs').innerHTML=tabs.map(t=>'<button>'+t+'</button>').join('')
 for(const el of $('tabs').children)el.onclick=()=>{say('');render(el.textContent)}
 const input=(key,label,placeholder='0.00')=>'<label>'+label+'<input id="'+key+'" placeholder="'+placeholder+'"></label>'
@@ -74,19 +76,22 @@ function render(t){
  cleanup()
  page=t
  document.body.dataset.view=t
- if(cfg.staticSite)history.replaceState(null,'','#'+encodeURIComponent(t))
+ if(cfg.staticSite)$('mode').textContent=t==='Market'&&!Object.keys(cfg.deployments).length?'CATALOG PREVIEW':'MAINNET • Real funds'
+ if(cfg.staticSite)history.replaceState(null,'',t==='Market'?'/dex/market/':'/dex/#'+encodeURIComponent(t))
  for(const b of $('tabs').children)b.classList.toggle('selected',b.textContent===t)
  if(live&&id()===56&&!pool){
   if(t==='Buy')return panel('<h2>Fund your wallet</h2><p>Fiat providers determine availability and fees. On Arc you receive USDC. The BNB pair requires USDT on BNB Smart Chain and BNB for gas. Do not send Arc USDC directly to the pool.</p><p><a target="_blank" rel="noreferrer" href="https://portal.arc.io/deposit/fiat">Buy USDC via Arc Portal ↗</a></p><button id=tradeBNB>Swap BNB Chain USDT for ANTv</button>'),$('tradeBNB').onclick=()=>render('Swap')
   if(t==='Swap')return bsc({signer,panel,click,send,say,confirmTx,connect})
-  if(t==='Liquidity'||t==='Activity')return panel('<h2>'+t+'</h2><p>ANTv / USDT · PancakeSwap V3 · 0.01%</p><p>Concentrated liquidity can move out of range. Review both token addresses, range and transaction in your wallet.</p><a target="_blank" rel="noreferrer" href="https://pancakeswap.finance/add/0x55d398326f99059ff775485246999027b3197955/0xf9fa938a18d73246298ef99c7d6d75dca7eb2a48/100?chain=bsc">Open PancakeSwap liquidity ↗</a><p><a href="https://dexscreener.com/bsc/0x747b21a218382eae91d7479e51093a5a49ccc3dd" target="_blank" rel="noreferrer">Pair chart and transactions ↗</a></p>')
+  if(t==='Liquidity')return liquidityV3({signer,panel,click,send,confirmTx,connect,say})
+  if(t==='Activity')return panel('<h2>'+t+'</h2><p>ANTv / USDT · PancakeSwap V3 · 0.01%</p><p>Concentrated liquidity can move out of range. Review both token addresses, range and transaction in your wallet.</p><a target="_blank" rel="noreferrer" href="https://pancakeswap.finance/add/0x55d398326f99059ff775485246999027b3197955/0xf9fa938a18d73246298ef99c7d6d75dca7eb2a48/100?chain=bsc">Open PancakeSwap liquidity ↗</a><p><a href="https://dexscreener.com/bsc/0x747b21a218382eae91d7479e51093a5a49ccc3dd" target="_blank" rel="noreferrer">Pair chart and transactions ↗</a></p>')
  }
  if(t==='Circle')return services({cfg,connected:live&&id()===5042&&!!signer,address,panel,click,action,input,say,review:confirmTx,
   bridge:()=>{render('Bridge');$('to').value='Arc'},goSwap:()=>render('Swap'),
   selectArc:async()=>{$('network').value='5042';signer=pool=market=studio=rewards=address=null;await connect()}})
  if(t==='Chains')return directory()
  if(t==='Bridge')return bridge()
- if(t==='Market')return shop()
+ if(t==='Market')return cfg.staticSite?gallery():shop()
+ if(t==='Vault')return lpVault()
  if(t==='NFT Studio')return nft()
  if(t==='Deploy')return deploy()
  if(t==='Buy'&&live&&id()===5042&&!pool)return render('Circle')
@@ -196,7 +201,7 @@ function liquidity(){
  })
 }
 function shop(offset=0n){
- if(!market&&cfg.staticSite)return gallery()
+ 
  if(!market)return panel('<h2>NFT Marketplace</h2><p>Select a network above and connect your wallet. Only configured collections can accept payment.</p>')
  const chain=id(),collection=market,buyer=address
  panel('<h2>NFT Marketplace</h2><p>Pay and mint on '+(ids[chain]||'Local EVM')+'. Each purchase mints one edition to your connected wallet. Supply is local to this network.</p><div id=cards>Loading editions…</div>')
@@ -471,7 +476,7 @@ function directory(){
 function deploy(){
  const origin='0xf9fa938a18d73246298ef99c7d6d75dca7eb2a48'
  const allowed=[1,137,5042,42161,43114,8453,10].includes(id())
- panel('<h2>Deploy contracts</h2><p>Real gas costs. Use only after independent review. Save each address in deployments.json. No automatic minting or funding.</p>'+(allowed?action('collection','Review paid NFT deployment'):'')+(allowed?action('token','Review CREATE2 deployment'):(id()===56?input('op','Operator multisig','0x…')+action('vaultBtn','Deploy BNB vault'):''))+(dep().ant&&id()!==56?action('pair','Deploy empty pool'):'')+(dep().market&&dep().pool?input('budget','30-day ANTVERSE budget')+action('vaultFarm','Deploy rewards vault'):'')+(rewards?action('sponsor','Fund or settle rewards'):''))
+ panel('<h2>Deploy contracts</h2><p>Real gas costs. Use only after independent review. Save each address in deployments.json. No automatic minting or funding.</p>'+(allowed?action('collection','Review paid NFT deployment'):'')+(allowed?action('token','Review CREATE2 deployment'):(id()===56?input('op','Operator multisig','0x…')+action('vaultBtn','Deploy BNB vault'):''))+(dep().ant&&id()!==56?action('pair','Deploy empty pool'):'')+(dep().market&&dep().pool?input('budget','30-day ANTVERSE budget')+action('vaultFarm','Deploy rewards vault'):'')+(dep().pool?action('createLPVault','Deploy LP vault'):'')+(rewards?action('sponsor','Fund or settle rewards'):''))
  async function create(name,...args){
  if(!signer||Number((await signer.provider.getNetwork()).chainId)!==id())throw Error('Connect the selected chain first')
  confirmTx('Deploy '+name+' on '+ids[id()]+'?\n'+args.join('\n'))
@@ -520,17 +525,95 @@ function deploy(){
   confirmTx('Sponsor '+fmt(n,ad)+' ANTVERSE for 30 days at '+rewards.target+'? After expiry, idle allocations can be returned to this wallet.')
   await send(ant.approve(rewards.target,n));await send(rewards.fund())
  })
+ if($('createLPVault'))click('createLPVault',()=>create('LPVault',dep().pool))
  if($('pair'))click('pair',()=>create('ExchangeV2',getAddress(dep().ant),getAddress(cfg.networks[ids[id()]])))
 }
+let category='All',query='',picked=null,destination=1
 function gallery(){
- panel('<h2>ANTVERSE collection</h2><p>Artwork preview · No paid editions deployed on this network. Select an artwork to inspect it.</p><div class=gallery>'+pieces.map(([key,name],i)=>'<button data-art="'+i+'"><img src="/platform/assets/nfts/'+key+'.webp" alt="">'+name+'</button>').join('')+'</div><div id=detail></div>')
- for(const el of document.querySelectorAll('[data-art]'))el.onclick=()=>{const [key,name]=pieces[el.dataset.art];$('detail').innerHTML='<img style="width:100%" src="/platform/assets/nfts/'+key+'.webp" alt="'+name+'">'}
+ const item=catalog.find(x=>x.key===picked)
+ if(item)return checkout(item)
+ const cats=['All','Character','Galaxy','BMJewels','Potion','DOT-X','Music','Epic','Art']
+ panel('<div class=tag>BMVERSE / DIGITAL EDITIONS</div><div class=row><h2>ANTVERSE Market</h2><input id=searchArt type=search placeholder="Find an asset" aria-label="Search assets"></div><div class=filters>'+cats.map(c=>'<button class="'+(category===c?'selected':'')+'">'+c+'</button>').join('')+'</div><p id=resultCount></p><div class=tiles></div>')
+ const search=$('searchArt')
+ search.value=query
+ function paint(){
+  const items=catalog.filter(i=>(category==='All'||category===i.category)&&(i.name+' '+i.key).toLowerCase().includes(query.toLowerCase())).sort((x,y)=>Number(!!y.image)-Number(!!x.image))
+  $('resultCount').textContent=items.length+' assets · Preview catalog · Select an asset to review mint networks'
+  document.querySelector('.tiles').innerHTML=items.map(i=>'<button data-art="'+i.key+'">'+(i.image?'<img loading=lazy src="'+i.image+'" alt="">':'<span class=placeholder>Artwork pending</span>')+'<small>'+i.category+' · '+i.key+'</small><b>'+i.name+'</b><strong>'+label(i)+'</strong></button>').join('')||'<p>No matching assets</p>'
+  for(const b of document.querySelectorAll('[data-art]'))b.onclick=()=>{picked=b.dataset.art;gallery();$('panel').scrollIntoView()}
+ }
+ for(const b of document.querySelectorAll('.filters button'))b.onclick=()=>{category=b.textContent;gallery()}
+ search.oninput=()=>{query=search.value;paint()}
+ paint()
+}
+function checkout(i){
+ const chain=destination,d=cfg.deployments[chain],index=d?.items?.[i.key]
+ const ready=!!(i.image&&d?.market&&d.treasury&&index&&(eth(i)?d.weth:d.usd))
+ panel('<button id=backArt>← Collection</button><div class=checkout><div>'+(i.image?'<img src="'+i.image+'" alt="">':'<span class=placeholder>Artwork pending</span>')+'</div><div><small>'+i.category+' · '+i.key+'</small><h2>'+i.name+'</h2><strong>'+label(i)+'</strong><p>'+(eth(i)?'Pay the displayed amount in WETH (wrapped ETH).':'Payment in USDC.')+' Network gas is extra.</p><label>Mint network<select id=mintChain>'+networks.map(k=>'<option value="'+k+'">'+ids[k]+'</option>').join('')+'</select></label><p>Pay and receive one edition on '+ids[chain]+'. Editions on other networks have separate supplies.</p>'+(ready?action('checkout',signer&&id()===chain?'Review purchase':'Connect on '+ids[chain]):'<p class=notice>'+(i.image?'Minting unavailable on '+ids[chain]+'. No verified listing.':'Artwork pending. Minting disabled.')+'</p>')+'</div></div>')
+ $('backArt').onclick=()=>{picked=null;gallery()}
+ $('mintChain').value=chain
+ $('mintChain').onchange=()=>{destination=Number(val('mintChain'));gallery()}
+ if(!ready)return
+ click('checkout',async()=>{
+  if(!signer||id()!==chain){
+   $('network').value=chain
+   $('network').onchange()
+   await connect()
+   return
+  }
+  const t=terms(i,d),payment=contract('DemoToken',t.asset)
+  const check=async()=>{
+   await verifyUser(signer,chain)
+   if(!market||market.target!==getAddress(d.market)||Number(await payment.decimals())!==(eth(i)?18:6))throw Error('Wrong market or currency')
+   verifyListing(await market.listings(index),t)
+   if(await payment.balanceOf(address)<t.price)throw Error('Insufficient '+t.currency)
+  }
+  await check()
+  const details=i.name+' · '+ids[chain]+' · '+i.price+' '+t.currency+' ('+t.asset+')\nCollection '+market.target+'\nTreasury '+t.treasury+'\nRecipient '+address
+  if(await payment.allowance(address,market.target)<t.price){
+   confirmTx('Approve this amount? Approval may remain if minting fails.\n'+details)
+   await check()
+   await send(payment.approve(market.target,t.price))
+  }
+  const args=[index,t.asset,t.price,deadline()]
+  await check()
+  await market.buy.staticCall(...args)
+  confirmTx('Pay and mint one edition? Gas extra.\n'+details)
+  await check()
+  await send(market.buy(...args))
+ })
+}
+function lpVault(){
+ panel('<h2>LP Vault</h2><p>Deposit ANTVERSE / USDC pool tokens for vault shares. Redeem shares for LP tokens, then remove liquidity in Liquidity. Trading fees stay in the pool. No additional yield or lock period.</p><div id=balances></div>'+(dep().lpVault&&pool?input('units','Amount')+action('enter','Deposit LP')+action('exit','Redeem shares'):'<p class=notice>'+(dep().lpVault?'Connect to load balances.':'No LP vault deployed on '+ids[id()]+'. PancakeSwap V3 positions are NFTs and cannot be deposited here.')+'</p>'))
+ if(!pool||!dep().lpVault)return
+ const v=contract('LPVault',dep().lpVault),el=$('balances')
+ async function refresh(){
+  if(live)await verifyUser(signer,id())
+  if(await v.asset()!==pool.target)throw Error('Wrong vault asset')
+  el.textContent=fmt(await pool.balanceOf(address),18)+' LP · '+fmt(await v.balanceOf(address),24)+' avLP'
+ }
+ refresh().catch(e=>el.textContent=e.message)
+ for(const op of ['enter','exit'])click(op,async()=>{
+  await refresh()
+  const add=op==='enter',n=parse(val('units'),add?18:24)
+  if(n<=0n)throw Error('Enter a positive amount')
+  const min=minimum(add?await v.previewDeposit(n):await v.previewRedeem(n))
+  if(add&&await pool.allowance(address,v.target)<n){
+   confirmTx('Approve '+val('units')+' LP for '+v.target+'?')
+   await send(pool.approve(v.target,n))
+  }
+  confirmTx(op+' '+val('units')+(add?' LP':' shares')+' for at least '+fmt(min,add?24:18)+(add?' shares':' LP')+' at '+v.target+'?')
+  await refresh()
+  await v[op].staticCall(n,min)
+  await send(v[op](n,min))
+  await refresh()
+ })
 }
 const pieces=[['queen_berenice','Queen Berenice'],['origin_ring','Origin Ring'],['anton-portrait','Anton'],['magical_potion','Magical Potion'],['dotx_universe_hand','Universe Hand']]
 if(cfg.staticSite){
  document.querySelector('.artrow').innerHTML=pieces.map(([key,name],i)=>'<button data-go="Market" data-idx="'+i+'"><img alt="" src="/platform/assets/nfts/'+key+'.webp">'+name+'</button>').join('')
- const initial=tabs.find(t=>encodeURIComponent(t)===location.hash.slice(1))
+ const initial=location.pathname.includes('/market/')?'Market':tabs.find(t=>encodeURIComponent(t)===location.hash.slice(1))
  if(initial)page=initial
- document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{if(!busy){say('');render(el.dataset.go);if(el.dataset.idx)document.querySelector('[data-art="'+el.dataset.idx+'"]')?.click();$('tabs').scrollIntoView()}})
+ document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{if(!busy){say('');picked=el.dataset.idx?catalog.find(i=>i.image.endsWith('/'+pieces[el.dataset.idx][0]+'.webp'))?.key:null;render(el.dataset.go);$('tabs').scrollIntoView()}})
 }
 if(live)render(page);else await run(connect)

@@ -1,0 +1,359 @@
+[
+  {
+    "key": "AV001",
+    "name": "DOT-X UNIVERSE HAND",
+    "category": "DOT-X",
+    "image": "https://bmverse.io/platform/assets/nfts/dotx_universe_hand.webp",
+    "price": 100
+  },
+  {
+    "key": "AV002",
+    "name": "Music of \"Renata\" Identity",
+    "category": "Music",
+    "image": "https://bmverse.io/platform/assets/nfts/music_renata.webp",
+    "price": 100
+  },
+  {
+    "key": "AV003",
+    "name": "Queen Berenice",
+    "category": "Character",
+    "image": "https://bmverse.io/platform/assets/nfts/queen_berenice.webp",
+    "price": 539
+  },
+  {
+    "key": "AV004",
+    "name": "DOT-X CANDLE OF MAGIC SPEECH \"Magical Potion\"",
+    "category": "Potion",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV005",
+    "name": "DOT-X BLOODY WAR",
+    "category": "DOT-X",
+    "image": "https://bmverse.io/platform/assets/nfts/bloody_war.webp",
+    "price": 100
+  },
+  {
+    "key": "AV006",
+    "name": "Triston",
+    "category": "Character",
+    "image": "https://bmverse.io/platform/assets/nfts/triston.webp",
+    "price": 991
+  },
+  {
+    "key": "AV007",
+    "name": "DOT-X TRANSFORMATION \"Magical Potion\"",
+    "category": "Potion",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/Transformation.png",
+    "price": 100
+  },
+  {
+    "key": "AV008",
+    "name": "Music of \"Queen Berenice\" Identity",
+    "category": "Music",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV009",
+    "name": "DOT-X PAMOLA MOTIONLESS",
+    "category": "DOT-X",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV010",
+    "name": "Naphil",
+    "category": "Character",
+    "image": "",
+    "price": 978
+  },
+  {
+    "key": "AV011",
+    "name": "DOT-X COLD SUN",
+    "category": "DOT-X",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV012",
+    "name": "Damerae",
+    "category": "Character",
+    "image": "",
+    "price": 101
+  },
+  {
+    "key": "AV013",
+    "name": "Bloom",
+    "category": "Character",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/Bloom.png",
+    "price": 237
+  },
+  {
+    "key": "AV014",
+    "name": "DOT-X HANDS OF THE SEA",
+    "category": "DOT-X",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV015",
+    "name": "DOT-X MOTHER OF BLOOD",
+    "category": "DOT-X",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV016",
+    "name": "Music Of \"Sydity\" Identity 13",
+    "category": "Music",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV017",
+    "name": "Music of \"Naphil\" Identity 99",
+    "category": "Music",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV018",
+    "name": "DOT-X PAMOLA THE SAVIOR",
+    "category": "DOT-X",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV019",
+    "name": "Queen Fariciah",
+    "category": "Character",
+    "image": "https://bmverse.io/platform/assets/nfts/queen_fariciah.webp",
+    "price": 219
+  },
+  {
+    "key": "AV020",
+    "name": "DOT-X CMS II \"Magical Potion\"",
+    "category": "Potion",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV021",
+    "name": "Music of \"Chinmoy\"99",
+    "category": "Music",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV022",
+    "name": "Robert Antue \"BOB\"",
+    "category": "Character",
+    "image": "",
+    "price": 311
+  },
+  {
+    "key": "AV023",
+    "name": "Music of \"Daya'ala\" Identity",
+    "category": "Music",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV024",
+    "name": "DOT-X SUN RAYS",
+    "category": "DOT-X",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/Sun%20Rays.png",
+    "price": 100
+  },
+  {
+    "key": "AV025",
+    "name": "Music of \"Robert F'Antue\" Identity 99",
+    "category": "Music",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV026",
+    "name": "DOT-X COUPLE ROSE \"Magical Potion\"",
+    "category": "Potion",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV027",
+    "name": "DOT-X PAMOLA LEGENDARY \"Magical Potion\"",
+    "category": "Potion",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV028",
+    "name": "DOT-X SUN SOUL",
+    "category": "DOT-X",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV029",
+    "name": "Anton Antstein",
+    "category": "Character",
+    "image": "https://bmverse.io/platform/assets/nfts/anton-portrait.webp",
+    "price": 845
+  },
+  {
+    "key": "AV030",
+    "name": "Sydity",
+    "category": "Character",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/Sidity.png",
+    "price": 838
+  },
+  {
+    "key": "AV031",
+    "name": "Daya’ala",
+    "category": "Character",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/Daya%27ala.png",
+    "price": 593
+  },
+  {
+    "key": "AV032",
+    "name": "Music of \"Triston\" Identity 99",
+    "category": "Music",
+    "image": "",
+    "price": 100
+  },
+  {
+    "key": "AV033",
+    "name": "Origin Ring",
+    "category": "BMJewels",
+    "image": "https://bmverse.io/platform/assets/nfts/origin_ring.webp",
+    "price": 100
+  },
+  {
+    "key": "AV034",
+    "name": "Light Pronoun Ring",
+    "category": "BMJewels",
+    "image": "https://bmverse.io/platform/assets/nfts/light_pronoun_ring.webp",
+    "price": 100
+  },
+  {
+    "key": "AV035",
+    "name": "Unequal Ring",
+    "category": "BMJewels",
+    "image": "https://bmverse.io/platform/assets/nfts/unequal_ring.webp",
+    "price": 100
+  },
+  {
+    "key": "AV036",
+    "name": "Stone Of God Ring",
+    "category": "BMJewels",
+    "image": "https://bmverse.io/platform/assets/nfts/stone_of_god_ring.webp",
+    "price": 100
+  },
+  {
+    "key": "AV037",
+    "name": "Dignity Ring",
+    "category": "BMJewels",
+    "image": "https://bmverse.io/platform/assets/nfts/dignity_ring.webp",
+    "price": 100
+  },
+  {
+    "key": "AV038",
+    "name": "Magical Potion",
+    "category": "Potion",
+    "image": "https://bmverse.io/platform/assets/nfts/magical_potion.webp",
+    "price": 100
+  },
+  {
+    "key": "AV039",
+    "name": "Realities For Truth",
+    "category": "Art",
+    "image": "https://bmverse.io/platform/assets/nfts/realities_for_truth.webp",
+    "price": 100
+  },
+  {
+    "key": "AV040",
+    "name": "Renata",
+    "category": "Character",
+    "image": "https://bmverse.io/platform/assets/nfts/renata.webp",
+    "price": 993
+  },
+  {
+    "key": "AV041",
+    "name": "Galaxy Prime",
+    "category": "Galaxy",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/galaxy/galaxy.png",
+    "price": 10000
+  },
+  {
+    "key": "AV042",
+    "name": "Galaxy 1",
+    "category": "Galaxy",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/galaxy/galaxy1.png",
+    "price": 10000
+  },
+  {
+    "key": "AV043",
+    "name": "Galaxy 2",
+    "category": "Galaxy",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/galaxy/galaxy2.png",
+    "price": 10000
+  },
+  {
+    "key": "AV044",
+    "name": "Galaxy 5",
+    "category": "Galaxy",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/galaxy/galaxy5.png",
+    "price": 10000
+  },
+  {
+    "key": "AV045",
+    "name": "Galaxy 6",
+    "category": "Galaxy",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/galaxy/galaxy6.png",
+    "price": 10000
+  },
+  {
+    "key": "AV046",
+    "name": "Epic Asset 01",
+    "category": "Epic",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/asset1.png",
+    "price": 100
+  },
+  {
+    "key": "AV047",
+    "name": "Epic Asset 02",
+    "category": "Epic",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/asset2.png",
+    "price": 100
+  },
+  {
+    "key": "AV048",
+    "name": "Epic Asset 03",
+    "category": "Epic",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/asset3.png",
+    "price": 100
+  },
+  {
+    "key": "AV049",
+    "name": "Epic Asset 04",
+    "category": "Epic",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/asset4.png",
+    "price": 100
+  },
+  {
+    "key": "AV050",
+    "name": "Epic Asset 05",
+    "category": "Epic",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/asset5.png",
+    "price": 100
+  },
+  {
+    "key": "AV051",
+    "name": "Epic Asset 06",
+    "category": "Epic",
+    "image": "https://raw.githubusercontent.com/beautifullminds/bmverse-frontend/61cee9bdf296c456979b3ef8b7b63c72cad0f698/src/assets/imgs/antversemint/asset6.png",
+    "price": 100
+  }
+]

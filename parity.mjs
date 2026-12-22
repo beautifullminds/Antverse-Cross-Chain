@@ -50,6 +50,16 @@ for(const id of targets){
   assert.equal(await market.tokenURI(1),'ipfs://art')
   await assert.rejects(market.buy.staticCall(...buy))
   assert.equal(await token.balanceOf(treasury),100n)
+  const {catalog,terms,verifyListing}=await import("./terms.mjs")
+  for(const cat of ["Character","Galaxy","BMJewels"]){
+   const art=catalog.find(a=>a.category===cat&&a.image)
+   const t=terms(art,{weth:token.target,usd:token.target,treasury})
+   assert.equal(t.price,BigInt(art.price)*10n**(cat==="BMJewels"?6n:18n))
+   await send(market.connect(admin).list(t.asset,treasury,t.price,1,t.uri))
+   const index=await market.items(), row=await market.listings(index)
+   verifyListing(row,t)
+   assert.throws(()=>verifyListing(row,{...t,price:0n}))
+  }
   console.log('Local paid mint',id,result.token,result.collection.address)
  }finally{
   rpc.destroy()

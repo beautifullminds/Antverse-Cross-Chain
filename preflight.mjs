@@ -1,3 +1,4 @@
+import {catalog,terms,verifyListing,eth} from './terms.mjs'
 // Read-only checks. A contract at an address does not prove its signers or provenance.
 import {JsonRpcProvider,Contract,getAddress,parseUnits,ZeroAddress} from 'ethers'
 import {readFileSync} from 'node:fs'
@@ -41,6 +42,17 @@ export async function check(input,registry={}){
    if(getAddress(d.ant)!==p.token||getAddress(d.market)!==p.collection.address)throw Error('Wrong addresses on '+id)
    const w=new Contract(d.ant,contracts.WrappedANTVERSE.abi,r),m=new Contract(d.market,contracts.Marketplace.abi,r)
    if(await w.decimals()!==9n||await w.vault()!==getAddress(p.vault)||await w.cap()!==parseUnits(p.cap,9)||await w.operator()!==op||await m.owner()!==op||await w.totalSupply()>locked)throw Error('Backing or authority mismatch on '+id)
+   if(d.lpVault){
+    const vault=new Contract(d.lpVault,contracts.LPVault.abi,r)
+    if(await vault.asset()!==getAddress(d.pool)||await vault.decimals()!==24n)throw Error('Invalid LP vault')
+   }
+   for(const [key,index] of Object.entries(d.items||{})){
+    const item=catalog.find(i=>i.key===key)
+    if(!item||!Number.isSafeInteger(index)||index<1)throw Error('Invalid catalog entry')
+    const t=terms(item,d)
+    if(await new Contract(t.asset,contracts.DemoToken.abi,r).decimals()!==(eth(item)?18n:6n))throw Error('Payment precision mismatch')
+    verifyListing(await m.listings(index),t)
+   }
    if(d.pool){
     const pair=new Contract(d.pool,contracts.ExchangeV2.abi,r)
     if(await pair.ant()!==p.token||await pair.usd()!==getAddress(d.usd)||!await pair.a()||!await pair.b())throw Error('Pool mismatched or empty on '+id)

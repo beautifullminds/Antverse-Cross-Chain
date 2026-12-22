@@ -14,11 +14,13 @@ if(process.env.PUBLISH_REGISTRY==='yes'){
  config.plan={token:p.token,collection:{address:p.collection.address}}
  for(const [id,v] of Object.entries(entries)){
   if(!p.targets.includes(Number(id)))throw Error('Unsupported deployment '+id)
-  const {ant,usd,pool,market,rewards}=v
-  config.deployments[id]={ant,usd,pool,market,rewards}
+  const {ant,usd,pool,market,rewards,lpVault,items,weth,treasury}=v
+  config.deployments[id]={ant,usd,pool,market,rewards,lpVault,items,weth,treasury}
  }
- for(const k of ['DemoToken','Marketplace','ExchangeV2','Rewards'])config.contracts[k]={abi:contracts[k].abi}
+ for(const k of ['DemoToken','Marketplace','ExchangeV2','Rewards','LPVault'])config.contracts[k]={abi:contracts[k].abi}
 }
 fs.writeFileSync(dir+'/config.json',JSON.stringify(config))
 await build({entryPoints:['app.js'],bundle:true,format:'esm',outfile:dir+'/exchange.js',minify:true,charset:'ascii',legalComments:'eof',define:{'process.env.NODE_ENV':'"production"'},inject:['./shim.js']})
 fs.writeFileSync(dir+'/index.html',read('terminal.html').replace('/*BASE*/',read('index.html').split('<style>')[1].split('</style>')[0]))
+fs.mkdirSync(dir+'/market',{recursive:true})
+fs.writeFileSync(dir+'/market/index.html',read(dir+'/index.html').replace('ANTVERSE Exchange · BMverse','ANTVERSE Market · BMverse').replace('bmverse.io/dex/','bmverse.io/dex/market/'))
