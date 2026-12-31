@@ -21,6 +21,8 @@ The catalog combines the 32 names in [BMverse frontend](https://github.com/beaut
 3. Run the registry build above. It checks each configured listing's payment token, precision, treasury, metadata, availability and price. The UI checks again before submitting. These checks cannot prove the authenticity of a token solely from its decimals.
 4. Deploy LPVault against an independently verified ExchangeV2 pool and set lpVault on that chain. The ERC-4626 vault holds fungible LP tokens. It uses 24-decimal shares for 18-decimal LP assets. Depositing does not stake in Rewards. The separate bridge vault holds backing on BNB Chain. V3 NFT positions stay in their owner's wallet.
 
+The [V3 position escrow proposal](V3-REVIEW.md) is for local review only. It has no deployment entry or UI. Never send a position directly to a vault.
+
 ## Local contracts and deployment guide
 
 Unaudited. No token, LP, NFT or vault has been deployed to a public chain by this package. No private keys are included.

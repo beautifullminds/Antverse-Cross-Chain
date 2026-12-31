@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "artifacts": "node export.mjs",
-    "test": "node circle-test.mjs && node test.mjs && node parity.mjs",
+    "test": "node circle-test.mjs && node test.mjs && node test/v3.mjs && node parity.mjs",
+    "test:v3": "node test/v3.mjs",
     "plan": "node deterministic.mjs",
     "start": "node server.mjs",
     "check-arc": "node circle.mjs arc",
